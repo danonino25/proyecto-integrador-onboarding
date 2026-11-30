@@ -64,7 +64,7 @@ export default function Catalogo({ perfil, onCompra }) {
       {cargando && !categorias.length ? (
         <div className="rejilla">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="tarjeta producto esqueleto" />)}</div>
       ) : !categorias.length && !error ? (
-        <div className="vacio">
+        <div className="vacio vidrio">
           <p>No encontramos productos con esos filtros.</p>
           <button className="btn btn-secundario" onClick={() => { setBusqueda(''); setCategoria('') }}>Limpiar filtros</button>
         </div>

@@ -7,8 +7,14 @@ import 'api_client.dart';
 class ComercioService {
   final ApiClient _api = ApiClient.instancia;
 
-  Future<Catalogo> catalogo({String categoria = '', String busqueda = ''}) async {
-    final r = await _api.post('/api/productos/catalogo', {'categoria': categoria, 'busqueda': busqueda});
+  Future<Catalogo> catalogo({
+    String categoria = '',
+    String busqueda = '',
+  }) async {
+    final r = await _api.post('/api/productos/catalogo', {
+      'categoria': categoria,
+      'busqueda': busqueda,
+    });
     return Catalogo.fromJson(r['datos']);
   }
 
@@ -36,15 +42,27 @@ class ComercioService {
       return ResultadoCompra.fromJson(r['datos'], r['mensaje'] ?? '');
     } on ApiException catch (e) {
       if (e.errorDeRed || e.status == 503) {
-        return ResultadoCompra(estado: EstadoTransaccion.errorComunicacion, mensaje: e.mensaje);
+        return ResultadoCompra(
+          estado: EstadoTransaccion.errorComunicacion,
+          mensaje: e.mensaje,
+        );
       }
       if (e.sesionInvalida || e.erroresPorCampo.isNotEmpty) rethrow;
-      return ResultadoCompra(estado: EstadoTransaccion.rechazada, mensaje: e.mensaje);
+      return ResultadoCompra(
+        estado: EstadoTransaccion.rechazada,
+        mensaje: e.mensaje,
+      );
     }
   }
 
-  Future<PaginaHistorial> historial({int pagina = 0, int tamanoPagina = 10}) async {
-    final r = await _api.post('/api/pagos/historial', {'pagina': pagina, 'tamanoPagina': tamanoPagina});
+  Future<PaginaHistorial> historial({
+    int pagina = 0,
+    int tamanoPagina = 10,
+  }) async {
+    final r = await _api.post('/api/pagos/historial', {
+      'pagina': pagina,
+      'tamanoPagina': tamanoPagina,
+    });
     return PaginaHistorial.fromJson(r['datos']);
   }
 }

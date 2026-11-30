@@ -36,7 +36,7 @@ export default function Verificar2fa({ desafio, onExito, onVolver }) {
 
   return (
     <div className="pantalla-centro">
-      <form className="tarjeta otp" onSubmit={enviar}>
+      <form className="tarjeta acceso otp" onSubmit={enviar}>
         <div className="icono-circulo" aria-hidden="true">🔒</div>
         <h2>Verificación en dos pasos</h2>
         <p className="sutil">Enviamos un código de 6 dígitos a <strong>{desafio.destino}</strong>.</p>

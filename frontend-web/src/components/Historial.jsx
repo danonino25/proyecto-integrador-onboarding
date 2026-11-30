@@ -2,6 +2,51 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, dinero, fechaHora } from '../api.js'
 
 const TAMANO = 10
+const COLORES = ['#3aaea7', '#6fcfc8', '#4f9fb8', '#a6e3dd', '#2b7f8f']
+
+/** Dona del gasto total y barras por categoría (estilo de la 3a pantalla del frame). */
+function ResumenGasto({ recarga }) {
+  const [compras, setCompras] = useState([])
+  useEffect(() => { api.historial(0, 50).then((r) => setCompras(r.datos.transacciones)).catch(() => {}) }, [recarga])
+  if (compras.length === 0) return null
+
+  const total = compras.reduce((s, c) => s + Number(c.totalCargado ?? c.importe), 0)
+  const porCategoria = Object.entries(compras.reduce((acc, c) => {
+    acc[c.categoria] = (acc[c.categoria] || 0) + Number(c.totalCargado ?? c.importe)
+    return acc
+  }, {})).sort((a, b) => b[1] - a[1]).slice(0, 4)
+  const max = Math.max(...porCategoria.map(([, v]) => v), 1)
+  const R = 88, C = 2 * Math.PI * R
+  let acumulado = 0
+
+  return (
+    <div className="resumen-historial vidrio">
+      <div className="dona">
+        <svg viewBox="0 0 220 220" aria-hidden="true">
+          <circle cx="110" cy="110" r={R} fill="none" stroke="#e2f6f3" strokeWidth="20" />
+          {porCategoria.map(([cat, v], i) => {
+            const largo = (v / total) * C
+            const seg = <circle key={cat} cx="110" cy="110" r={R} fill="none" stroke={COLORES[i]} strokeWidth="20"
+                                strokeDasharray={`${Math.max(largo - 4, 1)} ${C}`} strokeDashoffset={-acumulado}
+                                strokeLinecap="round" transform="rotate(-90 110 110)" />
+            acumulado += largo
+            return seg
+          })}
+        </svg>
+        <div className="centro"><strong>{dinero(total)}</strong><span className="sutil">Total gastado</span></div>
+      </div>
+      <div className="barras">
+        <h3 style={{ fontSize: '1.05rem', textAlign: 'center' }}>Gasto por categoría</h3>
+        {porCategoria.map(([cat, v], i) => (
+          <div key={cat} className="barra-cat">
+            <div className="encabezado"><span><span style={{ color: COLORES[i] }}>●</span> {cat}</span><strong>{dinero(v)}</strong></div>
+            <div className="pista"><div className="relleno" style={{ width: `${(v / max) * 100}%` }} /><div className="perilla" style={{ left: `${(v / max) * 100}%` }} /></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export default function Historial() {
   const [pagina, setPagina] = useState(0)
@@ -39,10 +84,12 @@ export default function Historial() {
         </button>
       </div>
 
+      <ResumenGasto recarga={datos} />
+
       {error && <div className="alerta alerta-error">{error}</div>}
 
       {!cargando && !error && filas.length === 0 ? (
-        <div className="vacio">
+        <div className="vacio vidrio">
           <p>Aún no tienes compras exitosas.</p>
           <p className="sutil">Cuando compres algo en el catálogo, aparecerá aquí.</p>
         </div>

@@ -10,11 +10,15 @@ class ResultadoCompraView extends StatelessWidget {
   final VoidCallback onListo;
   final VoidCallback onReintentar;
 
-  const ResultadoCompraView({super.key, required this.resultado, required this.onListo, required this.onReintentar});
+  const ResultadoCompraView({
+    super.key,
+    required this.resultado,
+    required this.onListo,
+    required this.onReintentar,
+  });
 
   static const _extra = {
-    EstadoTransaccion.pendiente:
-        'El procesador aún no confirma la operación. La verificaremos automáticamente; si se aplica, aparecerá en tu historial y se descontará de tu saldo.',
+    EstadoTransaccion.pendiente: 'El procesador aún no confirma la operación. La verificaremos automáticamente; si se aplica, aparecerá en tu historial y se descontará de tu saldo.',
     EstadoTransaccion.rechazada: 'No se realizó ningún cargo a tu cuenta.',
     EstadoTransaccion.errorComunicacion: 'No se realizó ningún cargo a tu cuenta. Inténtalo de nuevo en unos minutos.',
   };
@@ -23,13 +27,32 @@ class ResultadoCompraView extends StatelessWidget {
   Widget build(BuildContext context) {
     final esquema = Theme.of(context).colorScheme;
     final (titulo, icono, color) = switch (resultado.estado) {
-      EstadoTransaccion.exitosa => ('Compra exitosa', Icons.check_circle, Colors.green.shade600),
-      EstadoTransaccion.rechazada => ('Compra rechazada', Icons.cancel, esquema.error),
-      EstadoTransaccion.pendiente => ('Compra pendiente', Icons.schedule, Colors.amber.shade800),
-      EstadoTransaccion.errorComunicacion => ('Error de comunicación', Icons.wifi_off, Colors.blueGrey),
+      EstadoTransaccion.exitosa => (
+        'Compra exitosa',
+        Icons.check_circle,
+        Colors.green.shade600,
+      ),
+      EstadoTransaccion.rechazada => (
+        'Compra rechazada',
+        Icons.cancel,
+        esquema.error,
+      ),
+      EstadoTransaccion.pendiente => (
+        'Compra pendiente',
+        Icons.schedule,
+        Colors.amber.shade800,
+      ),
+      EstadoTransaccion.errorComunicacion => (
+        'Error de comunicación',
+        Icons.wifi_off,
+        Colors.blueGrey,
+      ),
     };
     final r = resultado;
-    final autorizacion = r.numeroAutorizacion != null && r.numeroAutorizacion != '-1' ? r.numeroAutorizacion : null;
+    final autorizacion =
+        r.numeroAutorizacion != null && r.numeroAutorizacion != '-1'
+        ? r.numeroAutorizacion
+        : null;
 
     return Center(
       child: ConstrainedBox(
@@ -39,7 +62,12 @@ class ResultadoCompraView extends StatelessWidget {
           children: [
             Icon(icono, size: 72, color: color),
             const SizedBox(height: 12),
-            Text(titulo, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 8),
             Text(r.mensaje, textAlign: TextAlign.center),
             if (r.codigoCanje != null) ...[
@@ -49,13 +77,22 @@ class ResultadoCompraView extends StatelessWidget {
                 child: ListTile(
                   leading: const Icon(Icons.redeem),
                   title: const Text('Tu código'),
-                  subtitle: SelectableText(r.codigoCanje!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 2)),
+                  subtitle: SelectableText(
+                    r.codigoCanje!,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2,
+                    ),
+                  ),
                   trailing: IconButton(
                     tooltip: 'Copiar código',
                     icon: const Icon(Icons.copy),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: r.codigoCanje!));
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Código copiado')));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Código copiado')),
+                      );
                     },
                   ),
                 ),
@@ -66,33 +103,59 @@ class ResultadoCompraView extends StatelessWidget {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(children: [
-                    _fila('Producto', r.producto),
-                    _fila('Importe', dinero(r.monto)),
-                    if ((r.comision ?? 0) > 0) _fila('Comisión', dinero(r.comision)),
-                    _fila('Referencia', r.referencia),
-                    _fila('UPC', r.upc),
-                    if (r.idTxGestopago != null) _fila('ID de transacción', r.idTxGestopago),
-                    if (autorizacion != null) _fila('Autorización', autorizacion),
-                    if (r.codigoRespuesta != null) _fila('Código de respuesta', r.codigoRespuesta),
-                    _fila('Saldo restante', dinero(r.saldoRestante)),
-                  ]),
+                  child: Column(
+                    children: [
+                      _fila('Producto', r.producto),
+                      _fila('Importe', dinero(r.monto)),
+                      if ((r.comision ?? 0) > 0)
+                        _fila('Comisión', dinero(r.comision)),
+                      _fila('Referencia', r.referencia),
+                      _fila('UPC', r.upc),
+                      if (r.idTxGestopago != null)
+                        _fila('ID de transacción', r.idTxGestopago),
+                      if (autorizacion != null)
+                        _fila('Autorización', autorizacion),
+                      if (r.codigoRespuesta != null)
+                        _fila('Código de respuesta', r.codigoRespuesta),
+                      _fila('Saldo restante', dinero(r.saldoRestante)),
+                    ],
+                  ),
                 ),
               ),
             if (r.instrucciones != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(r.instrucciones!, style: TextStyle(color: esquema.onSurfaceVariant, fontSize: 13)),
+                child: Text(
+                  r.instrucciones!,
+                  style: TextStyle(
+                    color: esquema.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
+                ),
               ),
             if (_extra[r.estado] != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Text(_extra[r.estado]!, textAlign: TextAlign.center, style: TextStyle(color: esquema.onSurfaceVariant)),
+                child: Text(
+                  _extra[r.estado]!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: esquema.onSurfaceVariant),
+                ),
               ),
             const SizedBox(height: 24),
-            FilledButton(onPressed: onListo, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), child: const Text('Listo')),
-            if (r.estado == EstadoTransaccion.rechazada || r.estado == EstadoTransaccion.errorComunicacion)
-              TextButton(onPressed: onReintentar, child: const Text('Intentar de nuevo')),
+            FilledButton(
+              onPressed: onListo,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+              child: const Text('Listo'),
+            ),
+            if (r.estado == EstadoTransaccion.rechazada ||
+                r.estado == EstadoTransaccion.errorComunicacion)
+              TextButton(
+                onPressed: onReintentar,
+                child: const Text('Intentar de nuevo'),
+              ),
           ],
         ),
       ),
@@ -100,8 +163,11 @@ class ResultadoCompraView extends StatelessWidget {
   }
 
   Widget _fila(String etiqueta, String? valor) => ListTile(
-        dense: true,
-        title: Text(etiqueta),
-        trailing: Text(valor ?? '—', style: const TextStyle(fontWeight: FontWeight.w600)),
-      );
+    dense: true,
+    title: Text(etiqueta),
+    trailing: Text(
+      valor ?? '—',
+      style: const TextStyle(fontWeight: FontWeight.w600),
+    ),
+  );
 }
