@@ -19,6 +19,14 @@ public class UsuarioCrearRequest {
     @Pattern(regexp = "^\\d{10}$", message = "El teléfono debe contener exactamente 10 dígitos numéricos")
     private String telefono;
 
+    @NotBlank(message = "La contraseña es obligatoria")
+    @Size(min = 8, max = 64, message = "La contraseña debe tener entre 8 y 64 caracteres")
+    private String password;
+
+    @NotBlank(message = "El PIN de la cuenta es obligatorio")
+    @Pattern(regexp = "^\\d{4}$", message = "El PIN debe contener exactamente 4 dígitos numéricos")
+    private String pin;
+
     // Getters y Setters
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
@@ -28,4 +36,10 @@ public class UsuarioCrearRequest {
 
     public String getTelefono() { return telefono; }
     public void setTelefono(String telefono) { this.telefono = telefono; }
+
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
+
+    public String getPin() { return pin; }
+    public void setPin(String pin) { this.pin = pin; }
 }

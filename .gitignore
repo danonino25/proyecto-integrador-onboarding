@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Claude Code (configuracion local) ###
+.claude/
+
+### Gestopago: credenciales y cache local ###
+gestopago.properties
+.gestopago-cache/
