@@ -90,6 +90,13 @@ class PagoFacilApp extends StatelessWidget {
         backgroundColor: Paleta.primarioOscuro,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
+      // La transición por defecto pinta un fondo opaco (blanco) y tapa el fondo menta;
+      // esta solo desliza y desvanece la pantalla, dejando ver el degradado.
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final p in TargetPlatform.values) p: const FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
     );
   }
 
