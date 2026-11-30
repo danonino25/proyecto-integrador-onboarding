@@ -8,12 +8,12 @@ class DesafioOtp {
   final String? otpDemo;
 
   DesafioOtp.fromJson(Map<String, dynamic> j)
-      : idDesafio = j['idDesafio'],
-        destino = j['destino'] ?? '',
-        expiraEnSegundos = (j['expiraEnSegundos'] as num?)?.toInt() ?? 300,
-        intentosPermitidos = (j['intentosPermitidos'] as num?)?.toInt() ?? 3,
-        cerraraSesionPrevia = j['cerraraSesionPrevia'] == true,
-        otpDemo = j['otpDemo'];
+    : idDesafio = j['idDesafio'],
+      destino = j['destino'] ?? '',
+      expiraEnSegundos = (j['expiraEnSegundos'] as num?)?.toInt() ?? 300,
+      intentosPermitidos = (j['intentosPermitidos'] as num?)?.toInt() ?? 3,
+      cerraraSesionPrevia = j['cerraraSesionPrevia'] == true,
+      otpDemo = j['otpDemo'];
 }
 
 /// Datos (HTTP 409) cuando ya existe una sesión abierta en otro dispositivo.
@@ -23,8 +23,8 @@ class SesionActiva {
   final String mensaje;
 
   SesionActiva.fromJson(Map<String, dynamic> j, this.mensaje)
-      : plataformaActiva = j['plataformaActiva'] ?? 'WEB',
-        fechaInicio = DateTime.tryParse(j['fechaInicio'] ?? '');
+    : plataformaActiva = j['plataformaActiva'] ?? 'WEB',
+      fechaInicio = DateTime.tryParse(j['fechaInicio'] ?? '');
 }
 
 class Cuenta {
@@ -33,11 +33,13 @@ class Cuenta {
   final bool activa;
 
   Cuenta.fromJson(Map<String, dynamic> j)
-      : numeroCuenta = j['numeroCuenta'],
-        saldo = (j['saldo'] as num).toDouble(),
-        activa = j['activa'] == true;
+    : numeroCuenta = j['numeroCuenta'],
+      saldo = (j['saldo'] as num).toDouble(),
+      activa = j['activa'] == true;
 
-  String get terminacion => numeroCuenta.length > 4 ? numeroCuenta.substring(numeroCuenta.length - 4) : numeroCuenta;
+  String get terminacion => numeroCuenta.length > 4
+      ? numeroCuenta.substring(numeroCuenta.length - 4)
+      : numeroCuenta;
 }
 
 class Perfil {
@@ -49,15 +51,19 @@ class Perfil {
   final List<Cuenta> cuentas;
 
   Perfil.fromJson(Map<String, dynamic> j)
-      : idUsuario = (j['idUsuario'] as num).toInt(),
-        nombre = j['nombre'] ?? '',
-        email = j['email'] ?? '',
-        plataforma = j['plataforma'] ?? 'MOVIL',
-        inicioSesion = DateTime.tryParse(j['inicioSesion'] ?? ''),
-        cuentas = ((j['cuentas'] as List?) ?? []).map((c) => Cuenta.fromJson(c)).toList();
+    : idUsuario = (j['idUsuario'] as num).toInt(),
+      nombre = j['nombre'] ?? '',
+      email = j['email'] ?? '',
+      plataforma = j['plataforma'] ?? 'MOVIL',
+      inicioSesion = DateTime.tryParse(j['inicioSesion'] ?? ''),
+      cuentas = ((j['cuentas'] as List?) ?? [])
+          .map((c) => Cuenta.fromJson(c))
+          .toList();
 
   List<Cuenta> get cuentasActivas => cuentas.where((c) => c.activa).toList();
-  Cuenta? get cuentaPrincipal => cuentasActivas.isNotEmpty ? cuentasActivas.first : (cuentas.isNotEmpty ? cuentas.first : null);
+  Cuenta? get cuentaPrincipal => cuentasActivas.isNotEmpty
+      ? cuentasActivas.first
+      : (cuentas.isNotEmpty ? cuentas.first : null);
 }
 
 /// Respuesta de /api/auth/verificar-2fa.
@@ -67,7 +73,7 @@ class LoginResultado {
   final Perfil perfil;
 
   LoginResultado.fromJson(Map<String, dynamic> j)
-      : token = j['token'],
-        sesionesCerradas = (j['sesionesCerradas'] as num?)?.toInt() ?? 0,
-        perfil = Perfil.fromJson(j['perfil']);
+    : token = j['token'],
+      sesionesCerradas = (j['sesionesCerradas'] as num?)?.toInt() ?? 0,
+      perfil = Perfil.fromJson(j['perfil']);
 }

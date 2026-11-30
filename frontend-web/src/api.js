@@ -58,6 +58,7 @@ export async function post(ruta, cuerpo = {}) {
 export const api = {
   login: (usuario, password, forzarCierre = false) =>
     post('/api/auth/login', { usuario, password, plataforma: 'WEB', forzarCierre }),
+  registrar: (datos) => post('/api/usuarios/crear', datos),
   forzarCierre: (usuario, password) =>
     post('/api/auth/forzar-cierre-sesion', { usuario, password, plataforma: 'WEB' }),
   verificar2fa: (idDesafio, codigo) => post('/api/auth/verificar-2fa', { idDesafio, codigo }),

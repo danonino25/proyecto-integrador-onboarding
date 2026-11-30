@@ -12,7 +12,8 @@ class ApiConfig {
   static String get baseUrl {
     if (_definida.isNotEmpty) return _definida;
     if (kIsWeb) return 'http://localhost:8080';
-    if (defaultTargetPlatform == TargetPlatform.android) return 'http://10.0.2.2:8080';
+    if (defaultTargetPlatform == TargetPlatform.android)
+      return 'http://10.0.2.2:8080';
     return 'http://localhost:8080';
   }
 

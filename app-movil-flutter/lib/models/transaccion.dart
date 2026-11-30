@@ -2,11 +2,11 @@
 enum EstadoTransaccion { exitosa, rechazada, pendiente, errorComunicacion }
 
 EstadoTransaccion estadoDesdeTexto(String? s) => switch (s) {
-      'EXITOSA' => EstadoTransaccion.exitosa,
-      'PENDIENTE' => EstadoTransaccion.pendiente,
-      'RECHAZADA' => EstadoTransaccion.rechazada,
-      _ => EstadoTransaccion.errorComunicacion,
-    };
+  'EXITOSA' => EstadoTransaccion.exitosa,
+  'PENDIENTE' => EstadoTransaccion.pendiente,
+  'RECHAZADA' => EstadoTransaccion.rechazada,
+  _ => EstadoTransaccion.errorComunicacion,
+};
 
 double? _num(dynamic v) => (v as num?)?.toDouble();
 
@@ -46,7 +46,8 @@ class ResultadoCompra {
     this.procesador = 'INTERNO',
   });
 
-  factory ResultadoCompra.fromJson(Map<String, dynamic> j, String mensaje) => ResultadoCompra(
+  factory ResultadoCompra.fromJson(Map<String, dynamic> j, String mensaje) =>
+      ResultadoCompra(
         estado: estadoDesdeTexto(j['estadoTransaccion']),
         mensaje: j['mensajeProveedor'] ?? mensaje,
         producto: j['producto'],
@@ -86,23 +87,23 @@ class TransaccionHistorial {
   final String procesador;
 
   TransaccionHistorial.fromJson(Map<String, dynamic> j)
-      : idTransaccion = (j['idTransaccion'] as num).toInt(),
-        fechaHora = DateTime.parse(j['fechaHora']),
-        horaLocal = j['horaLocal'] ?? '',
-        producto = j['producto'] ?? '',
-        categoria = j['categoria'] ?? '',
-        importe = (j['importe'] as num).toDouble(),
-        comision = _num(j['comision']),
-        totalCargado = _num(j['totalCargado']),
-        referencia = j['referencia'] ?? '',
-        telefono = j['telefono'] ?? '',
-        upc = j['upc'] ?? '',
-        idTxGestopago = j['idTxGestopago'],
-        numeroAutorizacion = j['numeroAutorizacion'],
-        codigoCanje = j['codigoCanje'],
-        instrucciones = j['instrucciones'],
-        plataforma = j['plataforma'] ?? '',
-        procesador = j['procesador'] ?? 'INTERNO';
+    : idTransaccion = (j['idTransaccion'] as num).toInt(),
+      fechaHora = DateTime.parse(j['fechaHora']),
+      horaLocal = j['horaLocal'] ?? '',
+      producto = j['producto'] ?? '',
+      categoria = j['categoria'] ?? '',
+      importe = (j['importe'] as num).toDouble(),
+      comision = _num(j['comision']),
+      totalCargado = _num(j['totalCargado']),
+      referencia = j['referencia'] ?? '',
+      telefono = j['telefono'] ?? '',
+      upc = j['upc'] ?? '',
+      idTxGestopago = j['idTxGestopago'],
+      numeroAutorizacion = j['numeroAutorizacion'],
+      codigoCanje = j['codigoCanje'],
+      instrucciones = j['instrucciones'],
+      plataforma = j['plataforma'] ?? '',
+      procesador = j['procesador'] ?? 'INTERNO';
 }
 
 class PaginaHistorial {
@@ -112,8 +113,10 @@ class PaginaHistorial {
   final List<TransaccionHistorial> transacciones;
 
   PaginaHistorial.fromJson(Map<String, dynamic> j)
-      : pagina = (j['pagina'] as num).toInt(),
-        totalPaginas = (j['totalPaginas'] as num).toInt(),
-        totalElementos = (j['totalElementos'] as num).toInt(),
-        transacciones = ((j['transacciones'] as List?) ?? []).map((t) => TransaccionHistorial.fromJson(t)).toList();
+    : pagina = (j['pagina'] as num).toInt(),
+      totalPaginas = (j['totalPaginas'] as num).toInt(),
+      totalElementos = (j['totalElementos'] as num).toInt(),
+      transacciones = ((j['transacciones'] as List?) ?? [])
+          .map((t) => TransaccionHistorial.fromJson(t))
+          .toList();
 }

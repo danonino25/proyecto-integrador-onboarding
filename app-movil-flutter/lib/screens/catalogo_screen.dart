@@ -47,11 +47,15 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
       _error = null;
     });
     try {
-      final c = await _servicio.catalogo(categoria: _categoria, busqueda: _busqueda.text.trim());
+      final c = await _servicio.catalogo(
+        categoria: _categoria,
+        busqueda: _busqueda.text.trim(),
+      );
       if (!mounted) return;
       setState(() {
         _catalogo = c;
-        if (_categoria.isEmpty && _busqueda.text.isEmpty) _todas = c.categorias.map((x) => x.nombre).toList();
+        if (_categoria.isEmpty && _busqueda.text.isEmpty)
+          _todas = c.categorias.map((x) => x.nombre).toList();
       });
     } on ApiException catch (e) {
       if (mounted && !e.sesionInvalida) setState(() => _error = e.mensaje);
@@ -66,9 +70,9 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   }
 
   Future<void> _comprar(Producto p) async {
-    final comprado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => CompraScreen(producto: p)),
-    );
+    final comprado = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => CompraScreen(producto: p)));
     if (comprado == true) widget.onCompra();
   }
 
@@ -96,7 +100,10 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
               height: 52,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 children: [
                   _chip('Todas', ''),
                   for (final c in _todas) _chip(c, c),
@@ -111,44 +118,68 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                 child: _catalogo!.aviso != null
                     ? Card(
                         color: Colors.amber.shade100,
-                        child: ListTile(leading: const Icon(Icons.warning_amber_rounded), title: Text(_catalogo!.aviso!)),
+                        child: ListTile(
+                          leading: const Icon(Icons.warning_amber_rounded),
+                          title: Text(_catalogo!.aviso!),
+                        ),
                       )
-                    : Text('Catálogo PagoFácil · ${_catalogo!.totalProductos} productos',
-                        style: Theme.of(context).textTheme.labelSmall),
+                    : Text(
+                        'Catálogo PagoFácil · ${_catalogo!.totalProductos} productos',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
               ),
             ),
           if (_cargando && _catalogo == null)
-            const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+            const SliverFillRemaining(
+              child: Center(child: CircularProgressIndicator()),
+            )
           else if (_error != null)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: EstadoVacio(icono: Icons.cloud_off, titulo: 'No se pudo cargar el catálogo', detalle: _error!,
-                  accion: 'Reintentar', onAccion: _cargar),
+              child: EstadoVacio(
+                icono: Icons.cloud_off,
+                titulo: 'No se pudo cargar el catálogo',
+                detalle: _error!,
+                accion: 'Reintentar',
+                onAccion: _cargar,
+              ),
             )
           else if (categorias.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: EstadoVacio(icono: Icons.search_off, titulo: 'Sin resultados',
-                  detalle: 'No encontramos productos con esos filtros.', accion: 'Limpiar filtros', onAccion: () {
-                _busqueda.clear();
-                _categoria = '';
-                _cargar();
-              }),
+              child: EstadoVacio(
+                icono: Icons.search_off,
+                titulo: 'Sin resultados',
+                detalle: 'No encontramos productos con esos filtros.',
+                accion: 'Limpiar filtros',
+                onAccion: () {
+                  _busqueda.clear();
+                  _categoria = '';
+                  _cargar();
+                },
+              ),
             )
           else
             for (final cat in categorias) ...[
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text('${cat.nombre} (${cat.productos.length})',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    '${cat.nombre} (${cat.productos.length})',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 sliver: SliverGrid.builder(
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 240, mainAxisExtent: 250, crossAxisSpacing: 12, mainAxisSpacing: 12),
+                    maxCrossAxisExtent: 240,
+                    mainAxisExtent: 250,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                  ),
                   itemCount: cat.productos.length,
                   itemBuilder: (_, i) => ProductoCard(
                     producto: cat.productos[i],
@@ -158,21 +189,21 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                 ),
               ),
             ],
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          const SliverToBoxAdapter(child: SizedBox(height: 120)),
         ],
       ),
     );
   }
 
   Widget _chip(String texto, String valor) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: ChoiceChip(
-          label: Text(texto),
-          selected: _categoria == valor,
-          onSelected: (_) {
-            setState(() => _categoria = valor);
-            _cargar();
-          },
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: ChoiceChip(
+      label: Text(texto),
+      selected: _categoria == valor,
+      onSelected: (_) {
+        setState(() => _categoria = valor);
+        _cargar();
+      },
+    ),
+  );
 }

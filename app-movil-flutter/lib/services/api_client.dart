@@ -17,29 +17,51 @@ class ApiClient {
   /// Se invoca cuando el backend responde 401 con un token: la sesión fue cerrada o expiró.
   void Function(String mensaje)? alCerrarseSesion;
 
-  Future<Map<String, dynamic>> post(String ruta, [Map<String, dynamic> cuerpo = const {}]) async {
-    final headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
+  Future<Map<String, dynamic>> post(
+    String ruta, [
+    Map<String, dynamic> cuerpo = const {},
+  ]) async {
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
     final tokenUsado = token;
     if (tokenUsado != null) headers['Authorization'] = 'Bearer $tokenUsado';
 
     http.Response res;
     try {
       res = await http
-          .post(Uri.parse('${ApiConfig.baseUrl}$ruta'), headers: headers, body: jsonEncode(cuerpo))
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}$ruta'),
+            headers: headers,
+            body: jsonEncode(cuerpo),
+          )
           .timeout(ApiConfig.timeout);
     } on TimeoutException {
-      throw const ApiException(status: 0, codigo: -1, errorDeRed: true,
-          mensaje: 'El servidor tardó demasiado en responder. Inténtalo de nuevo.');
+      throw const ApiException(
+        status: 0,
+        codigo: -1,
+        errorDeRed: true,
+        mensaje:
+            'El servidor tardó demasiado en responder. Inténtalo de nuevo.',
+      );
     } catch (_) {
-      throw ApiException(status: 0, codigo: -1, errorDeRed: true,
-          mensaje: 'No fue posible comunicarse con el servidor (${ApiConfig.baseUrl}). Revisa tu conexión.');
+      throw ApiException(
+        status: 0,
+        codigo: -1,
+        errorDeRed: true,
+        mensaje:
+            'No fue posible comunicarse con el servidor (${ApiConfig.baseUrl}). Revisa tu conexión.',
+      );
     }
 
     Map<String, dynamic> json = {};
     try {
       final decodificado = jsonDecode(utf8.decode(res.bodyBytes));
       if (decodificado is Map<String, dynamic>) json = decodificado;
-    } catch (_) {/* respuesta sin cuerpo JSON */}
+    } catch (_) {
+      /* respuesta sin cuerpo JSON */
+    }
 
     if (res.statusCode == 401 && tokenUsado != null) {
       token = null;

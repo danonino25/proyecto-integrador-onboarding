@@ -12,7 +12,8 @@ import 'auth_service.dart';
 /// que la sesión siga activa (si se inició sesión en la Web, aquí se detecta el cierre).
 class SesionController extends ChangeNotifier {
   SesionController._() {
-    ApiClient.instancia.alCerrarseSesion = (mensaje) => _terminar(aviso: mensaje);
+    ApiClient.instancia.alCerrarseSesion = (mensaje) =>
+        _terminar(aviso: mensaje);
   }
   static final SesionController instancia = SesionController._();
 
@@ -38,7 +39,9 @@ class SesionController extends ChangeNotifier {
     try {
       perfil = await _auth.sesionActual();
       notifyListeners();
-    } catch (_) {/* 401 ya manejado por alCerrarseSesion; errores de red se ignoran */}
+    } catch (_) {
+      /* 401 ya manejado por alCerrarseSesion; errores de red se ignoran */
+    }
   }
 
   Future<void> cerrarSesion() async {

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../services/sesion_controller.dart';
-import '../utils/formato.dart';
+import '../widgets/vidrio.dart';
 import 'catalogo_screen.dart';
 import 'historial_screen.dart';
+import 'inicio_screen.dart';
 
+/// Estructura principal: encabezado con avatar + contenido + barra inferior de vidrio
+/// con el botón central elevado (Catálogo · Inicio · Historial), como en el frame de referencia.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -13,70 +16,236 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _indice = 0;
+  int _indice = 1; // Inicio
   final _historialKey = GlobalKey<HistorialScreenState>();
+  final _inicioKey = GlobalKey<InicioScreenState>();
 
   Future<void> _confirmarSalida() async {
     final salir = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
+        icon: const Icon(Icons.logout, color: Paleta.primario),
         title: const Text('¿Cerrar sesión?'),
-        content: const Text('Tendrás que verificar tu identidad de nuevo para entrar.'),
+        content: const Text(
+          'Tendrás que verificar tu identidad de nuevo para entrar.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cerrar sesión')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cerrar sesión'),
+          ),
         ],
       ),
     );
     if (salir == true) await SesionController.instancia.cerrarSesion();
   }
 
+  void _cambiar(int i) {
+    setState(() => _indice = i);
+    if (i == 1) _inicioKey.currentState?.cargar();
+    if (i == 2) _historialKey.currentState?.cargar();
+  }
+
   @override
   Widget build(BuildContext context) {
     final sesion = SesionController.instancia;
     final perfil = sesion.perfil!;
-    final cuenta = perfil.cuentaPrincipal;
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      extendBody: true,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
           children: [
-            Text('Hola, ${perfil.nombre.split(' ').first}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            if (cuenta != null)
-              Text('Saldo ****${cuenta.terminacion}: ${dinero(cuenta.saldo)}',
-                  style: Theme.of(context).textTheme.bodySmall),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: Row(
+                children: [
+                  AvatarIniciales(nombre: perfil.nombre),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          perfil.nombre,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: Paleta.texto,
+                          ),
+                        ),
+                        Text(
+                          perfil.email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Paleta.sutil,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Menú de la cuenta',
+                    position: PopupMenuPosition.under,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    color: Colors.white.withValues(alpha: .95),
+                    onSelected: (v) {
+                      if (v == 'salir') _confirmarSalida();
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        enabled: false,
+                        child: Text('Sesión activa en la app móvil'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'salir',
+                        child: ListTile(
+                          leading: Icon(Icons.logout),
+                          title: Text('Cerrar sesión'),
+                        ),
+                      ),
+                    ],
+                    child: const IgnorePointer(
+                      child: BotonRedondo(
+                        icono: Icons.menu_rounded,
+                        onPressed: null,
+                        tooltip: 'Menú',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _indice,
+                children: [
+                  CatalogoScreen(
+                    onCompra: () {
+                      sesion.refrescar();
+                      _inicioKey.currentState?.cargar();
+                      _historialKey.currentState?.cargar();
+                    },
+                  ),
+                  InicioScreen(key: _inicioKey, onIrA: _cambiar),
+                  HistorialScreen(key: _historialKey),
+                ],
+              ),
+            ),
           ],
         ),
-        actions: [
-          const Padding(
-            padding: EdgeInsets.only(right: 4),
-            child: Chip(label: Text('MÓVIL'), visualDensity: VisualDensity.compact),
+      ),
+      bottomNavigationBar: _BarraInferior(indice: _indice, onCambiar: _cambiar),
+    );
+  }
+}
+
+class _BarraInferior extends StatelessWidget {
+  final int indice;
+  final ValueChanged<int> onCambiar;
+  const _BarraInferior({required this.indice, required this.onCambiar});
+
+  static const _items = [
+    (Icons.storefront_outlined, Icons.storefront, 'Catálogo'),
+    (Icons.person_outline, Icons.person, 'Inicio'),
+    (Icons.receipt_long_outlined, Icons.receipt_long, 'Historial'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        child: SizedBox(
+          height: 96,
+          child: Stack(
+            alignment: Alignment.bottomCenter,
+            clipBehavior: Clip.none,
+            children: [
+              Vidrio(
+                padding: EdgeInsets.zero,
+                radio: 30,
+                opacidad: .65,
+                child: SizedBox(
+                  height: 70,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < _items.length; i++)
+                        Expanded(
+                          child: i == 1
+                              ? const SizedBox()
+                              : Semantics(
+                                  label: _items[i].$3,
+                                  selected: indice == i,
+                                  button: true,
+                                  child: IconButton(
+                                    tooltip: _items[i].$3,
+                                    iconSize: 28,
+                                    onPressed: () => onCambiar(i),
+                                    icon: Icon(
+                                      indice == i ? _items[i].$2 : _items[i].$1,
+                                      color: indice == i
+                                          ? Paleta.primarioOscuro
+                                          : const Color(0xFF8FB3B1),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              // Botón central elevado
+              Positioned(
+                top: 0,
+                child: Semantics(
+                  label: 'Inicio',
+                  selected: indice == 1,
+                  button: true,
+                  child: GestureDetector(
+                    onTap: () => onCambiar(1),
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: indice == 1 ? Paleta.degradadoBoton : null,
+                        color: indice == 1 ? null : Colors.white,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF1E6865)
+                                .withValues(alpha: .28),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.person_outline,
+                        size: 30,
+                        color: indice == 1
+                            ? Colors.white
+                            : Paleta.primarioOscuro,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          IconButton(tooltip: 'Cerrar sesión', icon: const Icon(Icons.logout), onPressed: _confirmarSalida),
-        ],
-      ),
-      body: IndexedStack(
-        index: _indice,
-        children: [
-          CatalogoScreen(onCompra: () {
-            sesion.refrescar();
-            _historialKey.currentState?.cargar();
-          }),
-          HistorialScreen(key: _historialKey),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _indice,
-        onDestinationSelected: (i) {
-          setState(() => _indice = i);
-          if (i == 1) _historialKey.currentState?.cargar();
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: 'Catálogo'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Historial'),
-        ],
+        ),
       ),
     );
   }

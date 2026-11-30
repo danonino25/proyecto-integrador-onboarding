@@ -5,6 +5,7 @@ import Verificar2fa from './components/Verificar2fa.jsx'
 import Header from './components/Header.jsx'
 import Catalogo from './components/Catalogo.jsx'
 import Historial from './components/Historial.jsx'
+import Inicio from './components/Inicio.jsx'
 
 const INTERVALO_SESION_MS = 10000
 
@@ -12,7 +13,7 @@ export default function App() {
   const [etapa, setEtapa] = useState(token.get() ? 'cargando' : 'login') // login | otp | app | cargando
   const [desafio, setDesafio] = useState(null)
   const [perfil, setPerfil] = useState(null)
-  const [vista, setVista] = useState('catalogo')
+  const [vista, setVista] = useState('inicio')
   const [avisoCierre, setAvisoCierre] = useState('')
 
   const salir = useCallback((mensaje = '') => {
@@ -49,7 +50,7 @@ export default function App() {
     token.set(login.token)
     setPerfil(login.perfil)
     setAvisoCierre('')
-    setVista('catalogo')
+    setVista('inicio')
     setEtapa('app')
   }
 
@@ -74,9 +75,9 @@ export default function App() {
     <div className="app">
       <Header perfil={perfil} vista={vista} onVista={setVista} onSalir={cerrarSesion} />
       <main className="contenido">
-        {vista === 'catalogo'
-          ? <Catalogo perfil={perfil} onCompra={refrescarPerfil} />
-          : <Historial />}
+        {vista === 'inicio' && <Inicio perfil={perfil} onVista={setVista} />}
+        {vista === 'catalogo' && <Catalogo perfil={perfil} onCompra={refrescarPerfil} />}
+        {vista === 'historial' && <Historial />}
       </main>
     </div>
   )
