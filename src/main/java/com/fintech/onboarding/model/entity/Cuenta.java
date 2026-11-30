@@ -23,6 +23,11 @@ public class Cuenta {
     @Column(nullable = false, length = 4)
     private String pin;
 
+    /** Titular de la cuenta: permite asociar compras e historial al usuario autenticado. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id")
+    private Usuario usuario;
+
     // Getters y Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -35,6 +40,9 @@ public class Cuenta {
 
     public Boolean getActiva() { return activa; }
     public void setActiva(Boolean activa) { this.activa = activa; }
+
+    public Usuario getUsuario() { return usuario; }
+    public void setUsuario(Usuario usuario) { this.usuario = usuario; }
 
     public String getPin() { return pin; }
     public void setPin(String pin) { this.pin = pin; }

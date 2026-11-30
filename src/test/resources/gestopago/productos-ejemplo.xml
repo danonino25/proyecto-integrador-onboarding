@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<RESPONSE>
+    <MENSAJE>
+        <CODIGO>01</CODIGO>
+        <TEXTO>Operacion realizada con exito</TEXTO>
+    </MENSAJE>
+    <PRODUCTOS>
+        <producto servicio='AGUAKAN (Cancun)' producto='Agua Cancun (Mun. de Benito Juarez y de Isla Mujeres)' idServicio='56' idProducto='185' idCatTipoServicio='15' tipoFront='2' hasDigitoVerificador='false' precio='10.0' showAyuda='false' tipoReferencia='c'>
+            <legend>
+                <![CDATA[Para cualquier duda o aclaracion con tu pago, comunicate al servicio de Atencion a clientes de AGUAKAN al telefono 073. No olvides consevar tu comprobante de pago.]]>
+            </legend>
+        </producto>
+        <producto servicio='Aguas de Saltillo' producto='Aguas de Saltillo' idServicio='187' idProducto='656' idCatTipoServicio='15' tipoFront='2' hasDigitoVerificador='false' precio='10.0' showAyuda='false' tipoReferencia='c'>
+            <legend>
+                <![CDATA[Para cualquier duda o aclaracion con tu pago comunicate al numero de telefono 073 o ingresa al sitio de internete www.aguasdesaltillo.com]]>
+            </legend>
+        </producto>
+        <producto servicio='Amazon' producto='Amazon $100' idServicio='71' idProducto='200' idCatTipoServicio='10' tipoFront='1' hasDigitoVerificador='false' precio='100.0' showAyuda='false' tipoReferencia='a'>
+            <legend>
+                <![CDATA[Para usar tu tarjeta ingresa a www.amazon.com.mx/gc/redeem/ e ingresa el codigo de tu tarjeta. Las tarjetas de regalo de Amazon.com.mx pueden ser utilizadas unicamente en la compra de productos participantes en Amazon.com.mx. Salvo que sea requerido por la ley, las tarjetas de regalo no pueden ser transferidas o redimidas por dinero en efectivo. Las compras son descontadas del saldo de la tarjeta de regalo. Para redimir o consultar el saldo de la tarjeta de regalo visita ´´Tu cuenta´´ en Amazon.com.mx. Amazon.com.mx no es responsable por la perdida, robo, destruccion o uso no autorizado de la tarjeta de regalo. Para consultar los terminos y condiciones completos de las tarjetas de regalo visita www.amazon.com.mx/terminos_tr]]>
+            </legend>
+        </producto>        
+        <producto servicio='Zeta Gas' producto='Zeta Gas' idServicio='128' idProducto='5265' idCatTipoServicio='5' tipoFront='2' hasDigitoVerificador='false' precio='10.0' showAyuda='false' tipoReferencia='b'>
+            <legend>
+                <![CDATA[Para cualquier duda o aclaracion con tu pago, comunicate al servicio de Atencion a clientes de Zeta Gas al 800-011-ZETA (9382).]]>
+            </legend>
+        </producto>
+    </PRODUCTOS>
+</RESPONSE>

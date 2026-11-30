@@ -26,6 +26,10 @@ public class Usuario {
     @Column(nullable = false, length = 15)
     private String telefono;
 
+    /** Contrasena cifrada con BCrypt (nunca se expone en respuestas). */
+    @Column(nullable = false, length = 100)
+    private String password;
+
     @Column(nullable = false)
     private String estatus;
 
@@ -54,6 +58,9 @@ public class Usuario {
 
     public String getTelefono() { return telefono; }
     public void setTelefono(String telefono) { this.telefono = telefono; }
+
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
 
     public String getEstatus() { return estatus; }
     public void setEstatus(String estatus) { this.estatus = estatus; }

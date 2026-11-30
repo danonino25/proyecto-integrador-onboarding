@@ -1,0 +1,34 @@
+# Blueprint de Render: crea el backend (Docker) y el frontend web (sitio estático).
+# Render → New → Blueprint → selecciona este repositorio.
+services:
+  - type: web
+    name: pagofacil-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /img/datos.svg
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: PAGOS_PROVEEDOR
+        value: INTERNO
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL        # jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+        sync: false
+      - key: DATABASE_USERNAME   # postgres.<id-del-proyecto>
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS        # https://pagofacil-web.onrender.com
+        sync: false
+
+  - type: web
+    name: pagofacil-web
+    runtime: static
+    rootDir: frontend-web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL        # https://pagofacil-api.onrender.com
+        sync: false

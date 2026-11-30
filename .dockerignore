@@ -1,0 +1,9 @@
+.git
+.claude
+target
+frontend-web
+app-movil-flutter
+docs
+.gestopago-cache
+gestopago.properties
+*.md

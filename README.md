@@ -1,0 +1,204 @@
+# Ecosistema de comercio digital con Gestopago (Unidad II)
+
+Una Web y una App móvil que comparten usuarios y consumen **un mismo backend REST**, desplegado en **Render** con base de datos **PostgreSQL en Supabase**.
+
+> **Procesador de pagos intercambiable** (`PAGOS_PROVEEDOR`):
+> - `INTERNO` (por defecto, modo de evaluación acordado con el profesor): catálogo y compras sobre nuestra base de datos en la nube, con el mismo contrato de códigos que Gestopago (01 = exitosa, 82 = pendiente…).
+> - `GESTOPAGO`: integración real con la API de Gestopago, descrita en la sección 2.
+>
+> 📄 **Despliegue paso a paso:** [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) · 🎓 **Guía de sustentación:** [docs/SUSTENTACION.md](docs/SUSTENTACION.md)
+
+| Carpeta | Tecnología | Qué hace |
+|---|---|---|
+| `/` (raíz) | Java 21 · Spring Boot 4 · H2 (local) / PostgreSQL (nube) | API REST: sesión única + 2FA, catálogo, compras e historial. Único punto que habla con el procesador de pagos |
+| `frontend-web/` | React 19 · Vite | SPA para navegador (plataforma `WEB`) |
+| `app-movil-flutter/` | Flutter · Dart · Material 3 | App móvil (plataforma `MOVIL`) |
+
+```
+ App Flutter ─┐                       ┌─ POST /jwt-gp/authenticate/   (token 24 h)
+              ├─► Backend Spring ─────┼─ GET  /getProductList.do      (1 vez al día → tabla productos)
+ Web React  ──┘   (JWT propio,        ├─ POST /sendTx.do              (payload AES-256)
+                   sesión única, 2FA) └─ POST /confirmTx.do           (pendientes, después de 62 s)
+```
+
+Las credenciales, el cifrado y los límites de Gestopago viven **solo en el backend**. La Web y la App nunca hablan directo con Gestopago (así lo pide su documentación) y no duplican lógica de negocio.
+
+---
+
+## 1. Reglas del profesor que se respetan
+
+- **Sin `@PathVariable` ni `@RequestParam`**: todos los endpoints son `POST` con un DTO `@Valid @RequestBody` (filtros y paginación incluidos).
+- Errores centralizados en `@RestControllerAdvice` (`ValidadorCampos`) con el formato `GenericResponse { codigo, mensaje, datos }`, sin trazas técnicas.
+- Capas: `controller`, `service`, `repository`, `model.entity`, `model.request`, `model.response`, `model.enums`, `exception`, `config`.
+- H2 en memoria inicializada con `import.sql`.
+
+---
+
+## 2. Integración con Gestopago (PuntoRed)
+
+Documentación oficial: <https://documenter.getpostman.com/view/19876210/Uz5MFtdn>
+
+### 2.1 Credenciales (protección de credenciales)
+Las credenciales del sandbox se guardan en `gestopago.properties`, junto a `pom.xml`. Ese archivo **está en `.gitignore`**; la plantilla es `gestopago.properties.example`. También se pueden dar como variables de entorno (`GESTOPAGO_PASSWORD`, `GESTOPAGO_API_KEY`, etc.). Nunca se escriben en logs ni en la bitácora.
+
+### 2.2 Endpoints de Gestopago consumidos
+
+| Operación | Método y endpoint | Parámetros | Respuesta | Dónde se usa |
+|---|---|---|---|---|
+| Autenticación | `POST /sistema/app/jwt-gp/authenticate/` (form-urlencoded) + header `X-API-Key` | `idDistribuidor`, `codigoDispositivo`, `password` | JSON `{ "success": true, "token": "..." }`. Vigencia 24 h; un token por día | `GestopagoClient.token()` (se guarda en `.gestopago-cache/token.txt`) |
+| Catálogo | `GET /sistema/service/getProductList.do` + `Authorization: Bearer` + `X-API-Key` | — | XML `<PRODUCTOS><producto servicio producto idServicio idProducto idCatTipoServicio tipoFront precio tipoReferencia><legend/></producto>` | `CatalogoGestopagoSync`: **máximo 1 vez al día** (límite de Gestopago: 3 o bloquea la IP). Se guarda en la tabla `productos` y en `.gestopago-cache/productos.xml` |
+| Compra | `POST /sistema/service/sendTx.do` (form: `random`, `signed`) | JSON cifrado AES-256-CBC: `idProducto`, `idServicio`, `telefono`, `horaLocal` (yyyyMMddHHmmss), `upc` (3–15), `unidad`; en pagos también `referencia` y `montoPago` | XML `CODIGO`, `TEXTO`, `ID_TX`, `NUM_AUTORIZACION`, `MONTO`, `COMISION`, `PIN`, `legend` | `PagoService.procesarPagoServicio` |
+| Confirmación | `POST /sistema/service/confirmTx.do` (mismo formato y **mismos datos** que sendTx) | — | XML `CODIGO 06` aplicada / `70` no aplicada | `ConfirmacionTxService` (cada 30 s, para pendientes de más de 62 s y menos de 24 h) |
+| Logos | `GET /sistema/images/gestopago/servicios/{idServicio}.png` | — | PNG público | Imagen de cada producto en Web y App |
+
+**Reglas de `tipoFront` aplicadas** (documentación de Gestopago):
+- `tipoFront 1` (recargas y PIN): `precio` es el precio final; se envía el teléfono capturado.
+- `tipoFront 2` (pago de servicios): `precio` es la **comisión**. Se envía `telefono = "1111111111"` más `referencia` y `montoPago`.
+- `idCatTipoServicio 10/11` (tarjetas de prepago y entretenimiento): `telefono = "#1111111111"`. La respuesta trae el `PIN` de canje, que se muestra al usuario.
+- Otros `tipoFront` (4, 5, 30, 31, 40: consultas, cash-in/out, transferencias) no se ofrecen en el catálogo.
+
+**Interpretación de códigos de `sendTx` → estado mostrado al usuario:**
+
+| Respuesta de Gestopago | Estado | ¿Se cobra? |
+|---|---|---|
+| `CODIGO 01` | **EXITOSA** | Sí (importe + comisión) |
+| `CODIGO 82` (timeout del proveedor) o sin respuesta tras enviar | **PENDIENTE**. Se resuelve con `confirmTx` | Solo si `confirmTx` responde `06` |
+| Cualquier otro código (`02` saldo insuficiente, `06` duplicada, `13`, …) | **RECHAZADA** | No |
+| No se pudo conectar (DNS, conexión, credenciales) | **ERROR DE COMUNICACIÓN** | No |
+
+**Bitácora obligatoria:** cada solicitud y respuesta con Gestopago se guarda en la tabla `bitacora_gestopago`: operación, UPC, payload en claro **sin credenciales**, HTTP, XML y duración.
+
+### 2.3 Procesador INTERNO (modo de evaluación)
+Con `PAGOS_PROVEEDOR=INTERNO` (valor por defecto) el catálogo sale de la tabla `productos` y `ProcesadorPagosInterno` procesa la compra con el **mismo contrato** que Gestopago. Las reglas (dueño de la cuenta, PIN, monto, saldo), la confirmación de pendientes a los 62 s y el historial son idénticos.
+
+Para demostrar los 4 estados, el resultado depende del final del teléfono o la referencia:
+
+| Termina en | Resultado |
+|---|---|
+| `0000` | Rechazada |
+| `9999` | Pendiente → se confirma sola a los 62 s |
+| `5555` | Error de comunicación |
+| otro | Exitosa |
+
+Al iniciar en modo `INTERNO` **no se hace ninguna llamada a Gestopago**.
+
+Estado de la API de Gestopago al 24/11/2026: autenticación y `validateMe` correctos, pero `getProductList` y `getBalance` responden `CODIGO 05 "Origen Valido"`.
+
+---
+
+## 3. Endpoints de nuestro backend
+
+| Endpoint | Auth | Cuerpo |
+|---|---|---|
+| `POST /api/auth/login` | — | `{ "usuario", "password", "plataforma": "WEB" \| "MOVIL", "forzarCierre": false }` |
+| `POST /api/auth/forzar-cierre-sesion` | — | `{ "usuario", "password", "plataforma" }` |
+| `POST /api/auth/verificar-2fa` | — | `{ "idDesafio", "codigo": "123456" }` → JWT |
+| `POST /api/auth/sesion` | Bearer | perfil y saldo; los clientes lo consultan cada 10 s para detectar el cierre de sesión |
+| `POST /api/auth/logout` | Bearer | — |
+| `POST /api/productos/catalogo` | Bearer | `{ "categoria": "", "busqueda": "" }` |
+| `POST /api/pagos/sendTx` | Bearer | `{ "numeroCuenta", "pin", "idProducto", "idServicio", "telefono", "referencia", "montoPago", "unidad" }` |
+| `POST /api/pagos/historial` | Bearer | `{ "pagina": 0, "tamanoPagina": 10 }`. Solo compras **EXITOSAS** del usuario |
+| `POST /api/usuarios/crear` | — | `{ "nombre", "email", "telefono", "password", "pin" }` |
+| `POST /api/usuarios/buscar` | — | `{ "nombre", "email", "estatus", "id" }` |
+
+### Códigos HTTP y `GenericResponse.codigo`
+
+| codigo | HTTP | Significado |
+|---|---|---|
+| 0 | 200/201 | Éxito |
+| 1 | 400/404/405/500 | Validación (`datos` = errores por campo) o regla de negocio |
+| 2 | 409 | Sesión activa en otro dispositivo |
+| 3 | 401 | Token inválido o expirado, o sesión cerrada desde otro dispositivo |
+| 4 | 200 | Compra **PENDIENTE** |
+| 5 | 200 | Compra **RECHAZADA** por Gestopago |
+| 6 | 200 | **ERROR DE COMUNICACIÓN** con Gestopago (sin cargo) |
+| 7 | 503 | Gestopago no disponible (catálogo no sincronizado o sin conexión) |
+
+### Seguridad
+- **JWT HS256** propio (2 h) + tabla `sesiones`. Cada petición valida la firma **y** que la sesión siga activa: si inicias sesión en otro dispositivo, el token anterior deja de servir de inmediato.
+- **Sesión única:** el login detecta la sesión activa (409). El cierre de la anterior ocurre **solo después de validar el 2FA**.
+- **2FA validado en servidor:** OTP de 6 dígitos guardado con BCrypt, vence en 5 min y admite 3 intentos. Se imprime en la consola del backend; para la demo también viaja en `otpDemo` (`app.otp.mostrar-en-respuesta`, ponlo en `false` fuera de la demo).
+- Contraseñas con BCrypt, PIN de cuenta para cada compra, CORS limitado a `localhost`, XML de Gestopago leído con protección XXE.
+- **HTTPS:** toda la comunicación con Gestopago es HTTPS. Para servir nuestro backend en HTTPS ver la sección 6.
+
+---
+
+## 4. Datos de prueba
+
+Contraseña de todos los usuarios: **`Demo1234`**
+
+| Usuario | Cuenta | PIN | Saldo |
+|---|---|---|---|
+| juan.perez@example.com | 1234567890 | 1234 | $1,500 |
+| ana.lopez@example.com | 0987654321 | 4321 | $50 (para probar saldo insuficiente) |
+| carlos.ruiz@example.com | 1122334455 | 1111 | $2,000 (**inactiva**) |
+
+---
+
+## 5. Cómo levantar los 3 proyectos (PowerShell, 3 terminales)
+
+**Backend** (http://localhost:8080). Al arrancar sincroniza el catálogo de Gestopago (o usa la caché del día):
+
+```powershell
+cd onboarding
+.\mvnw.cmd spring-boot:run
+```
+
+**Frontend Web** (http://localhost:5173):
+
+```powershell
+cd onboarding\frontend-web; npm install; npm run dev
+```
+
+**App Flutter:**
+
+```powershell
+cd onboarding\app-movil-flutter; flutter pub get; flutter run
+```
+
+- En el emulador Android usa `http://10.0.2.2:8080` automáticamente.
+- En un celular físico: `flutter run --dart-define=API_URL=http://<IP-de-tu-PC>:8080` y permite el puerto 8080 en el Firewall de Windows.
+
+> **Límite de Gestopago:** `getProductList` solo admite 3 llamadas al día por IP. El backend guarda el catálogo en `.gestopago-cache/` y solo lo vuelve a descargar después de 24 h (máximo 2 veces al día). No borres esa carpeta antes de la presentación.
+
+---
+
+## 6. HTTPS (opcional, para despliegue)
+
+```powershell
+keytool -genkeypair -alias onboarding -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore onboarding.p12 -validity 365 -storepass cambiaEsto -dname "CN=localhost"
+```
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.port=8443 --server.ssl.key-store=onboarding.p12 --server.ssl.key-store-password=cambiaEsto --server.ssl.key-store-type=PKCS12"
+```
+
+Después apunta la Web (`VITE_API_URL=https://localhost:8443`) y la App (`--dart-define=API_URL=https://...`) a esa URL. Con un certificado autofirmado, el navegador y el celular pedirán confiar en él.
+
+---
+
+## 7. Escenario de evaluación
+
+1. **Móvil → Login** `juan.perez@example.com` / `Demo1234`.
+2. **Móvil → 2FA:** código de la tarjeta "Modo demostración" o de la consola del backend.
+3. **Móvil → Catálogo:** productos reales de Gestopago con su logo oficial, agrupados por categoría.
+4. **Móvil → Compra:** producto → datos → **confirmación con total** → resultado (Exitosa, Rechazada, Pendiente o Error de comunicación) con `ID Gestopago`, autorización y UPC.
+5. **Móvil → Historial:** aparece la compra exitosa con su detalle.
+6. **Web → Login** con las mismas credenciales → modal **"Ya tienes una sesión abierta"**.
+7. **Web → "Cerrar sesión en el móvil"** → nuevo código 2FA → entra. La App regresa sola al login en menos de 10 s, con el motivo.
+8. **Web → Catálogo e Historial:** se ve la misma compra hecha desde el móvil (columna *Canal*, botón *Ver detalle*).
+
+---
+
+## 8. Pruebas
+
+```powershell
+.\mvnw.cmd test
+```
+
+`GestopagoIntegracionTest` comprueba con los ejemplos oficiales de la documentación:
+- El cifrado AES produce **exactamente** el texto cifrado publicado por Gestopago.
+- Se leen correctamente el XML de `getProductList` y las respuestas de `sendTx` (01, 82, PIN de canje) y `confirmTx` (70).
+
+---
+
