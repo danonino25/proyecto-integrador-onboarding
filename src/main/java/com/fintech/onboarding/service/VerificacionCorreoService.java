@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.naming.NameNotFoundException;
 import javax.naming.NamingException;
 import javax.naming.directory.Attribute;
-import javax.naming.directory.Attributes;
 import javax.naming.directory.DirContext;
 import javax.naming.directory.InitialDirContext;
 import java.security.SecureRandom;
@@ -137,8 +136,10 @@ public class VerificacionCorreoService {
         String nombre = request.getNombre() == null || request.getNombre().isBlank() ? null : request.getNombre().trim();
         boolean enviado = notificaciones.enviarCodigoRegistro(correo, nombre, codigo, minutosCodigo);
         if (!enviado && notificaciones.correoActivo()) {
-            throw new CorreoNoEnviadoException("No pudimos enviar el código a " + correo
-                    + ". Revisa que la dirección esté bien escrita o intenta de nuevo en unos minutos.");
+            // El correo ya pasó todas las validaciones: si el proveedor lo rechaza es un problema del servidor
+            // (la causa exacta queda en el log con la etiqueta [CORREO]), no de la dirección del cliente.
+            throw new CorreoNoEnviadoException("El servicio de correo de PagoFácil no está disponible en este momento y no pudimos enviarte el código. "
+                    + "Tu correo está bien escrito; intenta de nuevo en unos minutos.");
         }
         if (!enviado) {
             // Sin proveedor de correo (solo en desarrollo local): el código queda en la consola del backend.
@@ -238,7 +239,9 @@ public class VerificacionCorreoService {
      */
     private Boolean recibeCorreo(String dominio) {
         ResultadoDns cache = cacheDns.get(dominio);
-        if (cache != null && cache.consultado().isAfter(Instant.now().minus(Duration.ofHours(6)))) {
+        // Un "sí recibe" se guarda 6 h; un "no recibe" solo 10 min (por si fue un error temporal del DNS).
+        if (cache != null && cache.consultado().isAfter(Instant.now().minus(
+                Boolean.TRUE.equals(cache.recibeCorreo()) ? Duration.ofHours(6) : Duration.ofMinutes(10)))) {
             return cache.recibeCorreo();
         }
         Boolean resultado;
@@ -249,13 +252,15 @@ public class VerificacionCorreoService {
         DirContext ctx = null;
         try {
             ctx = new InitialDirContext(env);
-            Attributes attrs = ctx.getAttributes(dominio, new String[]{"MX", "A", "AAAA"});
-            Attribute mx = attrs.get("MX");
+            // Cada tipo de registro se consulta por separado: pedir MX, A y AAAA juntos a veces regresa vacío
+            // (le pasaba a gmail.com) y el correo se rechazaba por error. Se reintenta el MX una vez.
+            Attribute mx = consultar(ctx, dominio, "MX");
+            if (mx == null) mx = consultar(ctx, dominio, "MX");
             if (mx != null && mx.size() > 0) {
                 boolean mxNulo = mx.size() == 1 && String.valueOf(mx.get()).trim().matches("0\\s+\\.?");
                 resultado = !mxNulo;
             } else {
-                resultado = attrs.get("A") != null || attrs.get("AAAA") != null;
+                resultado = consultar(ctx, dominio, "A") != null || consultar(ctx, dominio, "AAAA") != null;
             }
         } catch (NameNotFoundException e) {
             resultado = false;
@@ -267,6 +272,11 @@ public class VerificacionCorreoService {
         }
         cacheDns.put(dominio, new ResultadoDns(resultado, Instant.now()));
         return resultado;
+    }
+
+    private static Attribute consultar(DirContext ctx, String dominio, String tipo) throws NamingException {
+        Attribute a = ctx.getAttributes(dominio, new String[]{tipo}).get(tipo);
+        return a != null && a.size() > 0 ? a : null;
     }
 
     private CorreoVerificacionResponse respuestaVerificada(VerificacionCorreo v) {
