@@ -63,6 +63,11 @@
 			<version>0.11.5</version>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- Envío de correos por SMTP (local). En la nube se usa la API HTTP de Brevo. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 		<!-- PostgreSQL: base de datos en la nube (Supabase), perfil prod -->
 		<dependency>
 			<groupId>org.postgresql</groupId>

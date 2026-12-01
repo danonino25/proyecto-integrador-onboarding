@@ -6,6 +6,8 @@ import Header from './components/Header.jsx'
 import Catalogo from './components/Catalogo.jsx'
 import Historial from './components/Historial.jsx'
 import Inicio from './components/Inicio.jsx'
+import MiPerfil from './components/cliente/MiPerfil.jsx'
+import PanelEjecutivo from './components/ejecutivo/PanelEjecutivo.jsx'
 
 const INTERVALO_SESION_MS = 10000
 
@@ -71,6 +73,11 @@ export default function App() {
     return <Verificar2fa desafio={desafio} onExito={alIniciar} onVolver={() => setEtapa('login')} />
   }
 
+  // El ejecutivo administra clientes; no compra productos.
+  if (perfil?.rol === 'EJECUTIVO') {
+    return <PanelEjecutivo perfil={perfil} onSalir={cerrarSesion} />
+  }
+
   return (
     <div className="app">
       <Header perfil={perfil} vista={vista} onVista={setVista} onSalir={cerrarSesion} />
@@ -78,6 +85,7 @@ export default function App() {
         {vista === 'inicio' && <Inicio perfil={perfil} onVista={setVista} />}
         {vista === 'catalogo' && <Catalogo perfil={perfil} onCompra={refrescarPerfil} />}
         {vista === 'historial' && <Historial />}
+        {vista === 'perfil' && <MiPerfil perfil={perfil} onActualizado={refrescarPerfil} />}
       </main>
     </div>
   )

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../models/api_exception.dart';
 import '../models/sesion.dart';
@@ -7,6 +6,7 @@ import '../services/auth_service.dart';
 import '../widgets/sesion_activa_dialog.dart';
 import '../widgets/vidrio.dart';
 import 'otp_screen.dart';
+import 'registro_screen.dart';
 
 /// Acceso: "Iniciar sesión" o "Crear cuenta". En ambos casos el siguiente paso es el 2FA (OTP).
 class LoginScreen extends StatefulWidget {
@@ -29,28 +29,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _verPassword = false;
 
-  // Registro
-  final _formRegistro = GlobalKey<FormState>();
-  final _nombre = TextEditingController();
-  final _email = TextEditingController();
-  final _telefono = TextEditingController();
-  final _nuevaPassword = TextEditingController();
-  final _confirmar = TextEditingController();
-  final _pin = TextEditingController();
-  Map<String, String> _erroresServidor = {};
-
   @override
   void dispose() {
-    for (final c in [
-      _usuario,
-      _password,
-      _nombre,
-      _email,
-      _telefono,
-      _nuevaPassword,
-      _confirmar,
-      _pin,
-    ]) {
+    for (final c in [_usuario, _password]) {
       c.dispose();
     }
     super.dispose();
@@ -86,32 +67,9 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() => _cargando = false);
   }
 
-  Future<void> _enviarRegistro() async {
-    setState(() => _erroresServidor = {});
-    if (!_formRegistro.currentState!.validate()) return;
-    setState(() {
-      _cargando = true;
-      _error = null;
-    });
-    try {
-      await _auth.registrar(
-        nombre: _nombre.text.trim(),
-        email: _email.text.trim(),
-        telefono: _telefono.text,
-        password: _nuevaPassword.text,
-        pin: _pin.text,
-      );
-      // Cuenta creada: se inicia sesión y se pide el segundo factor.
-      await _entrar(_email.text, _nuevaPassword.text);
-    } on ApiException catch (e) {
-      setState(() {
-        _erroresServidor = e.erroresPorCampo;
-        _error = e.erroresPorCampo.isEmpty ? e.mensaje : null;
-      });
-      _formRegistro.currentState!.validate();
-    } finally {
-      if (mounted) setState(() => _cargando = false);
-    }
+  /// El registro completo (datos personales, CURP/RFC, domicilio, empleo y acceso) vive en su propia pantalla.
+  void _abrirRegistro() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegistroScreen()));
   }
 
   Future<void> _manejarSesionActiva(
@@ -223,14 +181,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 18),
                     _BotonDegradado(
                       texto: _cargando
-                          ? (_registro ? 'Creando cuenta…' : 'Validando…')
-                          : (_registro
-                                ? 'Crear cuenta y verificar'
-                                : 'Continuar'),
+                          ? 'Validando…'
+                          : (_registro ? 'Comenzar registro' : 'Continuar'),
                       cargando: _cargando,
                       onPressed: _cargando
                           ? null
-                          : (_registro ? _enviarRegistro : _enviarLogin),
+                          : (_registro ? _abrirRegistro : _enviarLogin),
                     ),
                     const SizedBox(height: 14),
                     const Row(
@@ -300,100 +256,20 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
   );
 
-  Widget _formularioRegistro() => Form(
-    key: _formRegistro,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Te abriremos una cuenta con \$1,000 de saldo de prueba. Después verificaremos tu identidad con un código.',
-          style: TextStyle(color: Paleta.sutil, fontSize: 13),
-        ),
-        const SizedBox(height: 14),
-        TextFormField(
-          controller: _nombre,
-          textCapitalization: TextCapitalization.words,
-          autofillHints: const [AutofillHints.name],
-          decoration: const InputDecoration(
-            labelText: 'Nombre completo',
-            prefixIcon: Icon(Icons.person_outline),
-          ),
-          validator: (v) => (v == null || v.trim().length < 2)
-              ? 'Escribe tu nombre completo'
-              : _erroresServidor['nombre'],
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.email],
-          decoration: const InputDecoration(
-            labelText: 'Correo electrónico',
-            prefixIcon: Icon(Icons.mail_outline),
-          ),
-          validator: (v) =>
-              (v == null ||
-                  !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim()))
-              ? 'Escribe un correo válido'
-              : _erroresServidor['email'],
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _telefono,
-          keyboardType: TextInputType.phone,
-          maxLength: 10,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(
-            labelText: 'Teléfono',
-            prefixIcon: Icon(Icons.phone_iphone),
-            counterText: '',
-          ),
-          validator: (v) => (v == null || v.length != 10)
-              ? 'Debe tener 10 dígitos'
-              : _erroresServidor['telefono'],
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _nuevaPassword,
-          obscureText: true,
-          autofillHints: const [AutofillHints.newPassword],
-          decoration: const InputDecoration(
-            labelText: 'Contraseña (mínimo 8)',
-            prefixIcon: Icon(Icons.lock_outline),
-          ),
-          validator: (v) => (v == null || v.length < 8)
-              ? 'Mínimo 8 caracteres'
-              : _erroresServidor['password'],
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _confirmar,
-          obscureText: true,
-          decoration: const InputDecoration(
-            labelText: 'Confirmar contraseña',
-            prefixIcon: Icon(Icons.lock_reset),
-          ),
-          validator: (v) =>
-              v != _nuevaPassword.text ? 'Las contraseñas no coinciden' : null,
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _pin,
-          obscureText: true,
-          maxLength: 4,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(
-            labelText: 'PIN de 4 dígitos para pagar',
-            prefixIcon: Icon(Icons.password),
-            counterText: '',
-          ),
-          validator: (v) => (v == null || v.length != 4)
-              ? 'El PIN tiene 4 dígitos'
-              : _erroresServidor['pin'],
-        ),
-      ],
-    ),
+  Widget _formularioRegistro() => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Abre tu cuenta en 7 pasos: datos personales, CURP y RFC (los calculamos por ti), contacto, domicilio '
+        '(se completa con tu código postal), información laboral y acceso.',
+        style: TextStyle(color: Paleta.sutil, fontSize: 13),
+      ),
+      SizedBox(height: 10),
+      Text(
+        'Al terminar tendrás una cuenta bancaria ACTIVA con número único y verificaremos tu identidad con un código.',
+        style: TextStyle(color: Paleta.sutil, fontSize: 13),
+      ),
+    ],
   );
 }
 

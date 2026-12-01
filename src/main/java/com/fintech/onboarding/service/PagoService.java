@@ -68,12 +68,15 @@ public class PagoService {
         // 1. Validar que la cuenta exista y pertenezca al usuario de la sesión
         Cuenta cuenta = cuentaRepository.findByNumeroCuenta(request.getNumeroCuenta())
                 .orElseThrow(() -> new RecursoNoEncontradoException("La cuenta especificada no existe"));
-        if (cuenta.getUsuario() == null || !cuenta.getUsuario().getId().equals(usuarioActual.idUsuario())) {
+        if (usuarioActual.idCliente() == null || !cuenta.getCliente().getId().equals(usuarioActual.idCliente())) {
             throw new NegocioException("La cuenta no pertenece al usuario de la sesión");
         }
 
         // 2. Regla de Negocio: cuenta activa y PIN correcto
-        if (!Boolean.TRUE.equals(cuenta.getActiva())) {
+        if (!Boolean.TRUE.equals(cuenta.getCliente().getActivo())) {
+            throw new NegocioException("El cliente está dado de baja; no puede realizar operaciones");
+        }
+        if (!cuenta.estaActiva()) {
             throw new NegocioException("La cuenta bancaria se encuentra inactiva");
         }
         if (!cuenta.getPin().equals(request.getPin())) {

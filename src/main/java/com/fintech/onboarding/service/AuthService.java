@@ -2,9 +2,11 @@ package com.fintech.onboarding.service;
 
 import com.fintech.onboarding.config.JwtService;
 import com.fintech.onboarding.config.UsuarioAutenticado;
+import com.fintech.onboarding.exception.CredencialesInvalidasException;
 import com.fintech.onboarding.exception.NegocioException;
 import com.fintech.onboarding.exception.NoAutorizadoException;
 import com.fintech.onboarding.exception.SesionActivaException;
+import com.fintech.onboarding.exception.UsuarioInactivoException;
 import com.fintech.onboarding.model.entity.DesafioOtp;
 import com.fintech.onboarding.model.entity.Sesion;
 import com.fintech.onboarding.model.entity.Usuario;
@@ -41,6 +43,8 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final String CREDENCIALES_INVALIDAS = "Usuario o contraseña incorrectos";
+    private static final int MAX_INTENTOS_LOGIN = 5;
+    private static final int MINUTOS_BLOQUEO = 15;
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final UsuarioRepository usuarioRepository;
@@ -49,6 +53,7 @@ public class AuthService {
     private final DesafioOtpRepository desafioOtpRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final NotificacionService notificaciones;
     private final SecureRandom random = new SecureRandom();
 
     @Value("${app.jwt.minutos-expiracion}")
@@ -65,39 +70,60 @@ public class AuthService {
 
     public AuthService(UsuarioRepository usuarioRepository, CuentaRepository cuentaRepository,
                        SesionRepository sesionRepository, DesafioOtpRepository desafioOtpRepository,
-                       PasswordEncoder passwordEncoder, JwtService jwtService) {
+                       PasswordEncoder passwordEncoder, JwtService jwtService, NotificacionService notificaciones) {
         this.usuarioRepository = usuarioRepository;
         this.cuentaRepository = cuentaRepository;
         this.sesionRepository = sesionRepository;
         this.desafioOtpRepository = desafioOtpRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.notificaciones = notificaciones;
     }
 
     // ------------------------------------------------------------------ Paso 1: credenciales
 
-    @Transactional(noRollbackFor = SesionActivaException.class)
+    @Transactional(noRollbackFor = {SesionActivaException.class, CredencialesInvalidasException.class, UsuarioInactivoException.class})
     public DesafioOtpResponse login(LoginRequest request) {
         return iniciarDesafio(request.getUsuario(), request.getPassword(),
                 Plataforma.valueOf(request.getPlataforma()), Boolean.TRUE.equals(request.getForzarCierre()));
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = {CredencialesInvalidasException.class, UsuarioInactivoException.class})
     public DesafioOtpResponse forzarCierreSesion(ForzarCierreSesionRequest request) {
         return iniciarDesafio(request.getUsuario(), request.getPassword(),
                 Plataforma.valueOf(request.getPlataforma()), true);
     }
 
     private DesafioOtpResponse iniciarDesafio(String email, String password, Plataforma plataforma, boolean forzarCierre) {
-        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email.trim())
-                .orElseThrow(() -> new NegocioException(CREDENCIALES_INVALIDAS));
+        // 1) El usuario debe existir (mismo mensaje que contraseña incorrecta para no revelar qué correos existen)
+        Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(email.trim())
+                .orElseThrow(() -> new CredencialesInvalidasException(CREDENCIALES_INVALIDAS));
 
+        // 2) Bloqueo temporal por intentos fallidos (protección contra fuerza bruta)
+        LocalDateTime ahora = LocalDateTime.now();
+        if (usuario.getBloqueadoHasta() != null && usuario.getBloqueadoHasta().isAfter(ahora)) {
+            long minutos = Math.max(1, java.time.Duration.between(ahora, usuario.getBloqueadoHasta()).toMinutes() + 1);
+            throw new UsuarioInactivoException("Tu usuario está bloqueado temporalmente por varios intentos fallidos. Intenta de nuevo en " + minutos + " minuto(s).");
+        }
+
+        // 3) Credenciales correctas
         if (usuario.getPassword() == null || !passwordEncoder.matches(password, usuario.getPassword())) {
-            throw new NegocioException(CREDENCIALES_INVALIDAS);
+            int intentos = usuario.getIntentosFallidos() + 1;
+            usuario.setIntentosFallidos(intentos);
+            if (intentos >= MAX_INTENTOS_LOGIN) {
+                usuario.setIntentosFallidos(0);
+                usuario.setBloqueadoHasta(ahora.plusMinutes(MINUTOS_BLOQUEO));
+                throw new UsuarioInactivoException("Superaste " + MAX_INTENTOS_LOGIN + " intentos fallidos. Tu usuario se bloqueó por " + MINUTOS_BLOQUEO + " minutos.");
+            }
+            throw new CredencialesInvalidasException(CREDENCIALES_INVALIDAS + ". Te quedan " + (MAX_INTENTOS_LOGIN - intentos) + " intento(s).");
         }
-        if (!"ACTIVO".equalsIgnoreCase(usuario.getEstatus())) {
-            throw new NegocioException("El usuario no se encuentra activo");
+
+        // 4) Usuario activo (un cliente dado de baja queda con su usuario inactivo)
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new UsuarioInactivoException("Tu usuario está inactivo porque el cliente fue dado de baja. Comunícate con tu ejecutivo.");
         }
+        usuario.setIntentosFallidos(0);
+        usuario.setBloqueadoHasta(null);
 
         List<Sesion> activas = sesionesVigentes(usuario.getId());
         if (!activas.isEmpty() && !forzarCierre) {
@@ -120,12 +146,15 @@ public class AuthService {
         desafio.setFechaExpiracion(LocalDateTime.now().plusMinutes(minutosOtp));
         desafioOtpRepository.save(desafio);
 
-        log.info("[2FA] Código OTP para {} ({}): {}  -> vence en {} min", usuario.getEmail(), plataforma, codigo, minutosOtp);
+        log.info("[2FA] Código OTP para {} ({}): {}  -> vence en {} min", usuario.getCorreo(), plataforma, codigo, minutosOtp);
+        String nombre = usuario.getCliente() != null ? usuario.getCliente().getNombre() : "Ejecutivo";
+        boolean enviado = notificaciones.enviarCodigoVerificacion(usuario.getCorreo(), nombre, codigo, minutosOtp);
 
         return DesafioOtpResponse.builder()
                 .requiere2fa(true)
                 .idDesafio(desafio.getIdDesafio())
-                .destino(enmascararEmail(usuario.getEmail()))
+                .destino(enmascararEmail(usuario.getCorreo()))
+                .enviadoPorCorreo(enviado)
                 .expiraEnSegundos(minutosOtp * 60)
                 .intentosPermitidos(intentosMaximos)
                 .cerraraSesionPrevia(desafio.getForzarCierre())
@@ -158,6 +187,9 @@ public class AuthService {
         desafio.setUsado(true);
 
         Usuario usuario = desafio.getUsuario();
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new UsuarioInactivoException("Tu usuario está inactivo. Comunícate con tu ejecutivo.");
+        }
         Plataforma plataforma = desafio.getPlataforma();
 
         // Regla de sesión única: se revisa de nuevo por si alguien inició sesión mientras tanto.
@@ -169,7 +201,7 @@ public class AuthService {
         String motivo = "Se inició sesión desde " + describir(plataforma) + " el " + ahora.format(FORMATO_FECHA) + ".";
         activas.forEach(s -> cerrar(s, motivo));
         if (!activas.isEmpty()) {
-            log.info("[SESION] {} sesión(es) previa(s) de {} cerrada(s) por nuevo inicio en {}", activas.size(), usuario.getEmail(), plataforma);
+            log.info("[SESION] {} sesión(es) previa(s) de {} cerrada(s) por nuevo inicio en {}", activas.size(), usuario.getCorreo(), plataforma);
         }
 
         Sesion sesion = new Sesion();
@@ -180,9 +212,10 @@ public class AuthService {
         sesion.setFechaInicio(ahora);
         sesion.setFechaExpiracion(ahora.plusMinutes(minutosSesion));
         sesionRepository.save(sesion);
+        usuario.setUltimoAcceso(ahora);
 
-        String token = jwtService.generarToken(usuario.getId(), usuario.getEmail(), sesion.getIdSesion(),
-                plataforma, sesion.getFechaExpiracion());
+        String token = jwtService.generarToken(usuario.getId(), usuario.getCorreo(), sesion.getIdSesion(),
+                plataforma, usuario.getRol(), usuario.getCliente() != null ? usuario.getCliente().getId() : null, sesion.getFechaExpiracion());
 
         return LoginResponse.builder()
                 .token(token)
@@ -237,13 +270,15 @@ public class AuthService {
     }
 
     private PerfilSesionResponse construirPerfil(Usuario usuario, Sesion sesion) {
-        List<CuentaResponse> cuentas = cuentaRepository.findByUsuarioIdOrderByIdAsc(usuario.getId()).stream()
-                .map(c -> new CuentaResponse(c.getNumeroCuenta(), c.getSaldo(), Boolean.TRUE.equals(c.getActiva())))
+        List<CuentaResponse> cuentas = (usuario.getCliente() == null ? java.util.List.<com.fintech.onboarding.model.entity.Cuenta>of() : cuentaRepository.findByClienteIdOrderByIdAsc(usuario.getCliente().getId())).stream()
+                .map(c -> new CuentaResponse(c.getNumeroCuenta(), c.getSaldo(), c.estaActiva()))
                 .toList();
         return PerfilSesionResponse.builder()
                 .idUsuario(usuario.getId())
-                .nombre(usuario.getNombre())
-                .email(usuario.getEmail())
+                .idCliente(usuario.getCliente() != null ? usuario.getCliente().getId() : null)
+                .rol(usuario.getRol().name())
+                .nombre(usuario.getNombreMostrar())
+                .email(usuario.getCorreo())
                 .plataforma(sesion.getPlataforma().name())
                 .inicioSesion(sesion.getFechaInicio())
                 .expiraSesion(sesion.getFechaExpiracion())

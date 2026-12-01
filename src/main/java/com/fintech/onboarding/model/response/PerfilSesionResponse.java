@@ -15,6 +15,10 @@ import java.util.List;
 @AllArgsConstructor
 public class PerfilSesionResponse {
     private Long idUsuario;
+    /** null para usuarios EJECUTIVO. */
+    private Long idCliente;
+    /** CLIENTE o EJECUTIVO: las apps muestran el panel correspondiente. */
+    private String rol;
     private String nombre;
     private String email;
     private String plataforma;

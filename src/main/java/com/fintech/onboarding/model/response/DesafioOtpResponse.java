@@ -20,4 +20,6 @@ public class DesafioOtpResponse {
     private boolean cerraraSesionPrevia;
     /** Solo para pruebas en vivo (app.otp.mostrar-en-respuesta=true). */
     private String otpDemo;
+    /** true si el código se envió por correo electrónico. */
+    private boolean enviadoPorCorreo;
 }

@@ -32,7 +32,7 @@ public class SecurityConfig {
             "/api/auth/login",
             "/api/auth/forzar-cierre-sesion",
             "/api/auth/verificar-2fa",
-            "/api/usuarios/**",
+            "/api/catalogos/**",
             "/img/**",
             "/h2-console/**",
             "/error"
@@ -52,6 +52,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(RUTAS_PUBLICAS).permitAll()
+                // Registro de clientes: público (crea cliente, cuenta y usuario)
+                .requestMatchers(HttpMethod.POST, "/api/clientes").permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex.authenticationEntryPoint(entryPointJson()))
@@ -80,7 +82,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOriginPatterns(Arrays.stream(origenesPermitidos.split(",")).map(String::trim).toList());
-        config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
         config.setMaxAge(3600L);
 

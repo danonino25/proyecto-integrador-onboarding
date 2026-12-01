@@ -39,7 +39,9 @@ export default function Verificar2fa({ desafio, onExito, onVolver }) {
       <form className="tarjeta acceso otp" onSubmit={enviar}>
         <div className="icono-circulo" aria-hidden="true">🔒</div>
         <h2>Verificación en dos pasos</h2>
-        <p className="sutil">Enviamos un código de 6 dígitos a <strong>{desafio.destino}</strong>.</p>
+        <p className="sutil">{desafio.enviadoPorCorreo
+          ? <>Enviamos un código de 6 dígitos a tu correo <strong>{desafio.destino}</strong>. Revisa también la carpeta de spam.</>
+          : <>Generamos un código de 6 dígitos para <strong>{desafio.destino}</strong>.</>}</p>
 
         {desafio.cerraraSesionPrevia && (
           <div className="alerta alerta-aviso">Al verificar, se cerrará tu sesión en el otro dispositivo.</div>

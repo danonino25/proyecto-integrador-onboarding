@@ -38,3 +38,7 @@ build/
 ### Gestopago: credenciales y cache local ###
 gestopago.properties
 .gestopago-cache/
+
+### Documentos privados ###
+docs/DESPLIEGUE.md
+docs/SUSTENTACION.md

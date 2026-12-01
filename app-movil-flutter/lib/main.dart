@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -106,6 +107,10 @@ class PagoFacilApp extends StatelessWidget {
     return MaterialApp(
       title: 'PagoFácil',
       debugShowCheckedModeBanner: false,
+      // Español de México: calendario, formatos de fecha (dd/mm/aaaa) y textos de Material.
+      locale: const Locale('es', 'MX'),
+      supportedLocales: const [Locale('es', 'MX'), Locale('es'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       navigatorKey: navegadorRaiz,
       theme: _tema(),
       // Fondo menta con círculos difuminados detrás de todas las pantallas.

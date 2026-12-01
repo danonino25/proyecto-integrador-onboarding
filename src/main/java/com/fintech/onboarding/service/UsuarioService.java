@@ -1,107 +1,81 @@
 package com.fintech.onboarding.service;
 
-import com.fintech.onboarding.exception.NegocioException;
-import com.fintech.onboarding.exception.RecursoNoEncontradoException;
-import com.fintech.onboarding.model.entity.Cuenta;
+import com.fintech.onboarding.config.UsuarioAutenticado;
+import com.fintech.onboarding.exception.AccesoDenegadoException;
+import com.fintech.onboarding.exception.ContrasenaInvalidaException;
+import com.fintech.onboarding.exception.UsuarioInactivoException;
+import com.fintech.onboarding.exception.UsuarioNoEncontradoException;
 import com.fintech.onboarding.model.entity.Usuario;
-import com.fintech.onboarding.model.request.UsuarioBusquedaRequest;
-import com.fintech.onboarding.model.request.UsuarioCrearRequest;
-import com.fintech.onboarding.model.response.UsuarioResponse;
-import com.fintech.onboarding.repository.CuentaRepository;
+import com.fintech.onboarding.model.request.CambiarPasswordRequest;
+import com.fintech.onboarding.model.response.UsuarioDetalleResponse;
+import com.fintech.onboarding.repository.SesionRepository;
 import com.fintech.onboarding.repository.UsuarioRepository;
-import org.springframework.data.domain.Example;
-import org.springframework.data.domain.ExampleMatcher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.security.SecureRandom;
-
-import java.util.List;
-import java.util.stream.Collectors;
+import java.time.LocalDateTime;
 
 @Service
 public class UsuarioService {
 
-    private static final BigDecimal SALDO_INICIAL_DEMO = new BigDecimal("1000.00");
-
     private final UsuarioRepository usuarioRepository;
-    private final CuentaRepository cuentaRepository;
+    private final SesionRepository sesionRepository;
     private final PasswordEncoder passwordEncoder;
-    private final SecureRandom random = new SecureRandom();
+    private final ControlAcceso acceso;
+    private final NotificacionService notificaciones;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, CuentaRepository cuentaRepository, PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository usuarioRepository, SesionRepository sesionRepository,
+                          PasswordEncoder passwordEncoder, ControlAcceso acceso, NotificacionService notificaciones) {
         this.usuarioRepository = usuarioRepository;
-        this.cuentaRepository = cuentaRepository;
+        this.sesionRepository = sesionRepository;
         this.passwordEncoder = passwordEncoder;
+        this.acceso = acceso;
+        this.notificaciones = notificaciones;
     }
 
+    /** Equivale a GET /usuarios/{id}. */
+    @Transactional(readOnly = true)
+    public UsuarioDetalleResponse consultar(Long id, UsuarioAutenticado actor) {
+        if (!acceso.esEjecutivo(actor) && !actor.idUsuario().equals(id)) {
+            throw new UsuarioNoEncontradoException(id);
+        }
+        return mapear(usuarioRepository.findById(id).orElseThrow(() -> new UsuarioNoEncontradoException(id)));
+    }
+
+    /** Equivale a PUT /usuarios/{id}/password. Solo el propio usuario puede cambiar su contraseña. */
     @Transactional
-    public UsuarioResponse registrarUsuario(UsuarioCrearRequest request) {
-        if (usuarioRepository.existsByEmail(request.getEmail().trim().toLowerCase())) {
-            throw new NegocioException("El correo electrónico ya se encuentra registrado");
+    public UsuarioDetalleResponse cambiarPassword(CambiarPasswordRequest r, UsuarioAutenticado actor) {
+        if (!actor.idUsuario().equals(r.getId())) {
+            throw new AccesoDenegadoException("Solo puedes cambiar tu propia contraseña");
         }
-
-        Usuario usuario = new Usuario();
-        usuario.setNombre(request.getNombre());
-        usuario.setEmail(request.getEmail().trim().toLowerCase());
-        usuario.setTelefono(request.getTelefono());
-        usuario.setPassword(passwordEncoder.encode(request.getPassword()));
-
-        Usuario usuarioGuardado = usuarioRepository.save(usuario);
-
-        // Cada usuario nuevo recibe una cuenta activa con saldo de prueba para operar en el sandbox
-        Cuenta cuenta = new Cuenta();
-        cuenta.setNumeroCuenta(generarNumeroCuenta());
-        cuenta.setSaldo(SALDO_INICIAL_DEMO);
-        cuenta.setActiva(true);
-        cuenta.setPin(request.getPin());
-        cuenta.setUsuario(usuarioGuardado);
-        cuentaRepository.save(cuenta);
-        return mapToResponse(usuarioGuardado);
-    }
-
-    public List<UsuarioResponse> buscarUsuarios(UsuarioBusquedaRequest request) {
-        Usuario usuarioFiltro = new Usuario();
-        
-        if (request.getId() != null) usuarioFiltro.setId(request.getId());
-        if (request.getNombre() != null && !request.getNombre().isBlank()) usuarioFiltro.setNombre(request.getNombre());
-        if (request.getEmail() != null && !request.getEmail().isBlank()) usuarioFiltro.setEmail(request.getEmail());
-        if (request.getEstatus() != null && !request.getEstatus().isBlank()) usuarioFiltro.setEstatus(request.getEstatus());
-
-        ExampleMatcher matcher = ExampleMatcher.matching()
-                .withIgnoreCase()
-                .withStringMatcher(ExampleMatcher.StringMatcher.CONTAINING);
-
-        Example<Usuario> example = Example.of(usuarioFiltro, matcher);
-        List<Usuario> resultados = usuarioRepository.findAll(example);
-
-        if (resultados.isEmpty()) {
-            throw new RecursoNoEncontradoException("No se encontraron usuarios con los criterios de búsqueda especificados");
+        Usuario u = usuarioRepository.findById(r.getId()).orElseThrow(() -> new UsuarioNoEncontradoException(r.getId()));
+        if (!Boolean.TRUE.equals(u.getActivo())) throw new UsuarioInactivoException("El usuario está inactivo");
+        if (!passwordEncoder.matches(r.getPasswordActual(), u.getPassword())) {
+            throw new ContrasenaInvalidaException("passwordActual", "La contraseña actual no es correcta");
         }
-
-        return resultados.stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+        if (!r.getPasswordNueva().equals(r.getConfirmarPassword())) {
+            throw new ContrasenaInvalidaException("confirmarPassword", "Las contraseñas no coinciden");
+        }
+        if (passwordEncoder.matches(r.getPasswordNueva(), u.getPassword())) {
+            throw new ContrasenaInvalidaException("passwordNueva", "La nueva contraseña debe ser distinta a la actual");
+        }
+        u.setPassword(passwordEncoder.encode(r.getPasswordNueva()));
+        // Por seguridad se cierran las demás sesiones abiertas del usuario.
+        LocalDateTime ahora = LocalDateTime.now();
+        sesionRepository.findByUsuarioIdAndActivaTrue(u.getId()).stream()
+                .filter(s -> !s.getIdSesion().equals(actor.idSesion()))
+                .forEach(s -> {
+                    s.setActiva(false);
+                    s.setFechaCierre(ahora);
+                    s.setMotivoCierre("Cambiaste tu contraseña.");
+                });
+        notificaciones.enviarAvisoCambioPassword(u.getCorreo(), u.getCliente() != null ? u.getCliente().getNombre() : u.getCorreo());
+        return mapear(u);
     }
 
-    private String generarNumeroCuenta() {
-        String numero;
-        do {
-            numero = String.format("%010d", (long) (random.nextDouble() * 10_000_000_000L));
-        } while (cuentaRepository.existsByNumeroCuenta(numero));
-        return numero;
-    }
-
-    private UsuarioResponse mapToResponse(Usuario usuario) {
-        return new UsuarioResponse(
-                usuario.getId(),
-                usuario.getNombre(),
-                usuario.getEmail(),
-                usuario.getTelefono(),
-                usuario.getEstatus(),
-                usuario.getFechaCreacion()
-        );
+    private static UsuarioDetalleResponse mapear(Usuario u) {
+        return new UsuarioDetalleResponse(u.getId(), u.getCliente() != null ? u.getCliente().getId() : null, u.getCorreo(),
+                u.getRol().name(), Boolean.TRUE.equals(u.getActivo()), u.getUltimoAcceso(), u.getFechaCreacion(), u.getFechaActualizacion());
     }
 }

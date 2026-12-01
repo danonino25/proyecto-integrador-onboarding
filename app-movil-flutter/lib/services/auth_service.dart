@@ -16,21 +16,6 @@ class AuthService {
     return DesafioOtp.fromJson(r['datos']);
   }
 
-  /// Registro: crea el usuario y su cuenta (saldo de prueba). Después se inicia sesión y se pide el 2FA.
-  Future<void> registrar({
-    required String nombre,
-    required String email,
-    required String telefono,
-    required String password,
-    required String pin,
-  }) => _api.post('/api/usuarios/crear', {
-    'nombre': nombre,
-    'email': email,
-    'telefono': telefono,
-    'password': password,
-    'pin': pin,
-  });
-
   /// Paso 1-bis: el usuario confirmó cerrar la sesión del otro dispositivo.
   Future<DesafioOtp> forzarCierreSesion(String usuario, String password) async {
     final r = await _api.post('/api/auth/forzar-cierre-sesion', {
