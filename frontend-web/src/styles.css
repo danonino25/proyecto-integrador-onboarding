@@ -328,3 +328,29 @@ textarea { font: inherit; padding: .7rem 1rem; border-radius: var(--radio-chico)
   .texto-paso { display: none; }
   .calcular-curp { flex-direction: column; align-items: stretch; }
 }
+
+/* ---------- Verificación del correo en el registro ---------- */
+.verificar-correo { padding: 1rem 1.2rem; }
+.fila-verificar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.fila-verificar .btn { width: auto; flex: 0 0 auto; margin: 0; }
+.fila-verificar .sutil { flex: 1 1 240px; }
+.codigo-correo { width: 9.5rem; text-align: center; font-size: 1.25rem; letter-spacing: .35em; }
+.input-verificado { border-color: #2f9e6b !important; box-shadow: 0 0 0 3px rgba(47, 158, 107, .15); }
+
+/* ---------- Términos y aviso de privacidad ---------- */
+.enlace { background: none; border: 0; padding: 0; font: inherit; color: var(--primario-osc); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.enlace:disabled { opacity: .6; cursor: wait; }
+.modal-legal { width: min(720px, 100%); display: flex; flex-direction: column; max-height: 86vh; overflow: hidden; }
+.legal-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: .8rem; }
+.legal-cuerpo { overflow-y: auto; padding-right: .6rem; line-height: 1.55; border-top: 1px solid var(--borde); border-bottom: 1px solid var(--borde); padding-top: .4rem; }
+.legal-cuerpo h4 { margin: 1rem 0 .3rem; }
+.legal-cuerpo p { margin: .35rem 0; }
+.modal-legal .modal-acciones { flex-wrap: nowrap; }
+.modal-legal .modal-acciones .btn { width: auto; flex: 0 0 auto; margin: 0; }
+.legal-resumen { background: rgba(213, 242, 238, .7); border-radius: 14px; padding: .7rem 1rem; }
+
+/* ---------- Correos recordados en el login ---------- */
+.correos-recientes { display: flex; flex-wrap: wrap; gap: .4rem; margin: -.2rem 0 .8rem; }
+.correo-chip { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--borde); background: rgba(255, 255, 255, .7); border-radius: 999px; padding: .25rem .4rem .25rem .8rem; font-size: .85rem; }
+.correo-chip button { background: none; border: 0; cursor: pointer; color: inherit; font: inherit; padding: .1rem .3rem; border-radius: 999px; }
+.correo-chip button:hover { background: rgba(69, 189, 181, .15); }

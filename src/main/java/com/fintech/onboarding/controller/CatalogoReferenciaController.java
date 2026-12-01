@@ -6,7 +6,9 @@ import com.fintech.onboarding.model.request.CodigoPostalRequest;
 import com.fintech.onboarding.model.request.CurpCalculoRequest;
 import com.fintech.onboarding.model.response.CurpCalculoResponse;
 import com.fintech.onboarding.model.response.GenericResponse;
+import com.fintech.onboarding.service.CatalogoLaboral;
 import com.fintech.onboarding.service.CatalogoReferenciaService;
+import com.fintech.onboarding.service.DocumentosLegales;
 import com.fintech.onboarding.service.IdentidadOficial;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -22,9 +24,11 @@ import java.util.Map;
 public class CatalogoReferenciaController {
 
     private final CatalogoReferenciaService catalogos;
+    private final DocumentosLegales legales;
 
-    public CatalogoReferenciaController(CatalogoReferenciaService catalogos) {
+    public CatalogoReferenciaController(CatalogoReferenciaService catalogos, DocumentosLegales legales) {
         this.catalogos = catalogos;
+        this.legales = legales;
     }
 
     /** Sexos, estados civiles, entidades federativas y rangos de ingreso. */
@@ -36,7 +40,17 @@ public class CatalogoReferenciaController {
         datos.put("estados", catalogos.estados());
         datos.put("entidadesNacimiento", catalogos.entidadesNacimiento());
         datos.put("rangosIngreso", catalogos.rangosIngreso());
+        datos.put("sectoresLaborales", CatalogoLaboral.SECTORES);
         return ResponseEntity.ok(new GenericResponse<>(0, "Catálogos generales", datos));
+    }
+
+    /** Términos y condiciones y aviso de privacidad vigentes (los que el cliente acepta al registrarse). */
+    @GetMapping("/legales")
+    public ResponseEntity<GenericResponse<Map<String, DocumentosLegales.Documento>>> legales() {
+        Map<String, DocumentosLegales.Documento> datos = new LinkedHashMap<>();
+        datos.put("terminos", legales.terminos());
+        datos.put("privacidad", legales.privacidad());
+        return ResponseEntity.ok(new GenericResponse<>(0, "Documentos legales vigentes", datos));
     }
 
     @GetMapping("/paises")

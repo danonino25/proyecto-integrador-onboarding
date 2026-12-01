@@ -179,6 +179,16 @@ public class ValidadorCampos {
         return new ResponseEntity<>(new GenericResponse<>(7, ex.getMessage()), HttpStatus.SERVICE_UNAVAILABLE);
     }
 
+    @ExceptionHandler(CorreoNoEnviadoException.class)
+    public ResponseEntity<GenericResponse<Void>> handleCorreoNoEnviado(CorreoNoEnviadoException ex) {
+        return new ResponseEntity<>(new GenericResponse<>(12, ex.getMessage()), HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @ExceptionHandler(DemasiadasSolicitudesException.class)
+    public ResponseEntity<GenericResponse<Void>> handleDemasiadas(DemasiadasSolicitudesException ex) {
+        return new ResponseEntity<>(new GenericResponse<>(13, ex.getMessage()), HttpStatus.TOO_MANY_REQUESTS);
+    }
+
     /** Cualquier otro error: se registra en el log y el cliente recibe un mensaje genérico (HTTP 500). */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<GenericResponse<Void>> handleGeneralException(Exception ex) {

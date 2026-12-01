@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, dinero } from '../../api.js'
 import Campo from './Campo.jsx'
+import DocumentoLegal, { useLegales } from './DocumentoLegal.jsx'
 import { AYUDA, REGLAS_PASSWORD, digitoCurp, fuerzaPassword, hace120ISO, hace18ISO, RX } from '../../validaciones.js'
 
 // Filtros de escritura: evitan que el usuario capture caracteres que nunca serían válidos.
@@ -125,19 +126,101 @@ export function Identidad({ datos, set, errores }) {
   )
 }
 
-/** Contacto. */
-export function Contacto({ datos, set, errores, soloLectura }) {
+/** Contacto. Con verificarCorreo, el correo se confirma con un código enviado a esa dirección (registro). */
+export function Contacto({ datos, set, errores, soloLectura, verificarCorreo }) {
+  const verificado = verificarCorreo && datos.idVerificacionCorreo && datos.correoVerificado === datos.correo
+  const cambiarCorreo = (v) => {
+    set('correo', v.trim())
+    if (verificarCorreo && datos.idVerificacionCorreo) { set('idVerificacionCorreo', ''); set('correoVerificado', '') }
+  }
   return (
     <div className="grid-form">
-      <Campo etiqueta="Correo electrónico" ayuda={AYUDA.correo} error={errores.correo} valor={datos.correo} max={100} ancho="completo">
-        <input type="email" value={datos.correo} maxLength={100} autoComplete="email" readOnly={soloLectura} onChange={(e) => set('correo', e.target.value.trim())} />
+      <Campo etiqueta="Correo electrónico" ayuda={verificado ? '✓ Correo verificado' : AYUDA.correo} error={errores.correo} valor={datos.correo} max={100} ancho="completo">
+        <input type="email" value={datos.correo} maxLength={100} autoComplete="email" readOnly={soloLectura}
+               className={verificado ? 'input-verificado' : undefined} onChange={(e) => cambiarCorreo(e.target.value)} />
       </Campo>
+      {verificarCorreo && !verificado && <VerificarCorreo datos={datos} set={set} />}
       <Campo etiqueta="Teléfono móvil" ayuda={AYUDA.telefono} error={errores.telefonoMovil} valor={datos.telefonoMovil} max={10}>
         <input inputMode="numeric" value={datos.telefonoMovil} maxLength={10} autoComplete="tel-national" onChange={(e) => set('telefonoMovil', soloDigitos(e.target.value, 10))} />
       </Campo>
       <Campo etiqueta="Teléfono alternativo" opcional ayuda={AYUDA.telefonoAlterno} error={errores.telefonoAlterno} valor={datos.telefonoAlterno} max={10}>
         <input inputMode="numeric" value={datos.telefonoAlterno} maxLength={10} onChange={(e) => set('telefonoAlterno', soloDigitos(e.target.value, 10))} />
       </Campo>
+    </div>
+  )
+}
+
+/** Envía un código de 6 dígitos al correo y lo confirma: demuestra que el correo existe y es del cliente. */
+function VerificarCorreo({ datos, set }) {
+  const [envio, setEnvio] = useState(null) // respuesta del envío
+  const [codigo, setCodigo] = useState('')
+  const [estado, setEstado] = useState({ cargando: false, error: '', aviso: '' })
+  const [espera, setEspera] = useState(0)
+  const correoValido = RX.correo.test(datos.correo || '')
+
+  useEffect(() => {
+    if (espera <= 0) return
+    const id = setTimeout(() => setEspera((s) => s - 1), 1000)
+    return () => clearTimeout(id)
+  }, [espera])
+
+  // Si cambia el correo, el código enviado a la dirección anterior deja de servir.
+  useEffect(() => { setEnvio(null); setCodigo(''); setEstado({ cargando: false, error: '', aviso: '' }) }, [datos.correo])
+
+  const enviar = async () => {
+    setEstado({ cargando: true, error: '', aviso: '' })
+    try {
+      const r = await api.verificarCorreo(datos.correo.toLowerCase(), datos.nombre.trim())
+      setEnvio(r.datos)
+      setCodigo('')
+      setEspera(r.datos.reenviarEnSegundos || 60)
+      setEstado({ cargando: false, error: '', aviso: r.mensaje })
+    } catch (e) {
+      const msg = e.datos && typeof e.datos === 'object' && e.datos.correo ? e.datos.correo : e.message
+      setEstado({ cargando: false, error: msg, aviso: '' })
+    }
+  }
+
+  const confirmar = async () => {
+    setEstado({ cargando: true, error: '', aviso: '' })
+    try {
+      const r = await api.confirmarCorreo(envio.idVerificacion, codigo)
+      set('idVerificacionCorreo', r.datos.idVerificacion)
+      set('correoVerificado', datos.correo)
+      set('correo', datos.correo) // limpia el aviso "verifica tu correo"
+    } catch (e) {
+      setEstado({ cargando: false, error: e.message, aviso: '' })
+    }
+  }
+
+  return (
+    <div className="campo-completo verificar-correo vidrio">
+      {!envio ? (
+        <div className="fila-verificar">
+          <p className="sutil" style={{ margin: 0 }}>Te enviaremos un código de 6 dígitos para confirmar que el correo es tuyo.</p>
+          <button type="button" className="btn btn-primario btn-chico" disabled={!correoValido || estado.cargando} onClick={enviar}>
+            {estado.cargando ? 'Enviando…' : 'Enviar código'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="sutil" style={{ marginTop: 0 }}>{estado.aviso || `Escribe el código que enviamos a ${envio.destino}`}. Revisa también tu carpeta de spam.</p>
+          {envio.codigoDemo && <div className="alerta alerta-aviso">Servidor de pruebas sin correo — código: <strong className="mono">{envio.codigoDemo}</strong></div>}
+          <div className="fila-verificar">
+            <input className="mono codigo-correo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codigo}
+                   aria-label="Código de verificación del correo" placeholder="000000"
+                   onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                   onKeyDown={(e) => { if (e.key === 'Enter' && codigo.length === 6) { e.preventDefault(); confirmar() } }} />
+            <button type="button" className="btn btn-primario btn-chico" disabled={codigo.length !== 6 || estado.cargando} onClick={confirmar}>
+              {estado.cargando ? 'Verificando…' : 'Verificar'}
+            </button>
+            <button type="button" className="btn btn-texto btn-chico" disabled={espera > 0 || estado.cargando} onClick={enviar}>
+              {espera > 0 ? `Reenviar en ${espera} s` : 'Reenviar código'}
+            </button>
+          </div>
+        </>
+      )}
+      {estado.error && <div className="alerta alerta-error" role="alert" style={{ marginTop: '.6rem' }}>{estado.error}</div>}
     </div>
   )
 }
@@ -221,10 +304,24 @@ export function Domicilio({ datos, setDom, errores, catalogos }) {
 /** Información laboral con catálogo de rangos de ingreso. */
 export function Laboral({ datos, set, errores, catalogos }) {
   const rango = catalogos.rangosIngreso.find((r) => r.clave === datos.rangoIngreso)
+  const sector = catalogos.sectoresLaborales.find((s) => s.clave === datos.sectorLaboral)
   return (
     <div className="grid-form">
-      <Campo etiqueta="Ocupación" ayuda={AYUDA.ocupacion} error={errores.ocupacion} valor={datos.ocupacion} max={100}>
-        <input value={datos.ocupacion} maxLength={100} autoComplete="organization-title" onChange={(e) => set('ocupacion', e.target.value)} />
+      <Campo etiqueta="Sector" ayuda={AYUDA.sector} error={errores.sectorLaboral}>
+        <select value={datos.sectorLaboral} onChange={(e) => {
+          set('sectorLaboral', e.target.value)
+          const nuevo = catalogos.sectoresLaborales.find((s) => s.clave === e.target.value)
+          if (!nuevo?.puestos.includes(datos.ocupacion)) set('ocupacion', '')
+        }}>
+          <option value="">Selecciona…</option>
+          {catalogos.sectoresLaborales.map((s) => <option key={s.clave} value={s.clave}>{s.nombre}</option>)}
+        </select>
+      </Campo>
+      <Campo etiqueta="Puesto" ayuda={sector ? `${sector.puestos.length} puestos de ${sector.nombre.toLowerCase()}` : AYUDA.ocupacion} error={errores.ocupacion}>
+        <select value={sector?.puestos.includes(datos.ocupacion) ? datos.ocupacion : ''} disabled={!sector} onChange={(e) => set('ocupacion', e.target.value)}>
+          <option value="">{sector ? 'Selecciona tu puesto…' : 'Primero elige el sector'}</option>
+          {sector?.puestos.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
       </Campo>
       <Campo etiqueta="Empresa" ayuda={AYUDA.empresa} error={errores.empresa} valor={datos.empresa} max={100}>
         <input value={datos.empresa} maxLength={100} autoComplete="organization" onChange={(e) => set('empresa', e.target.value)} />
@@ -271,14 +368,38 @@ export function Acceso({ datos, set, errores }) {
       <Campo etiqueta="PIN para pagar" ayuda={AYUDA.pin} error={errores.pin}>
         <input type="password" inputMode="numeric" value={datos.pin} maxLength={4} autoComplete="off" onChange={(e) => set('pin', soloDigitos(e.target.value, 4))} />
       </Campo>
-      <div className="campo campo-completo">
-        <label className="casilla">
-          <input type="checkbox" checked={datos.aceptaTerminos} onChange={(e) => set('aceptaTerminos', e.target.checked)} />
-          Acepto el aviso de privacidad y el uso de mis datos para abrir mi cuenta.
-        </label>
-        {errores.aceptaTerminos && <span className="error-campo" role="alert">{errores.aceptaTerminos}</span>}
-      </div>
+      <Consentimientos datos={datos} set={set} errores={errores} />
     </div>
+  )
+}
+
+/** Casillas de términos y aviso de privacidad, con enlace para leer el texto completo. */
+function Consentimientos({ datos, set, errores }) {
+  const { legales, error } = useLegales()
+  const [abierto, setAbierto] = useState(null) // 'terminos' | 'privacidad'
+  const casilla = (campo, id, texto) => (
+    <div className="campo campo-completo">
+      <label className="casilla">
+        <input type="checkbox" checked={datos[campo]} onChange={(e) => set(campo, e.target.checked)} />
+        <span>He leído y acepto {texto(
+          <button type="button" className="enlace" disabled={!legales} onClick={() => setAbierto(id)}>
+            {id === 'terminos' ? 'los términos y condiciones' : 'el aviso de privacidad'}
+          </button>)}
+        </span>
+      </label>
+      {errores[campo] && <span className="error-campo" role="alert">{errores[campo]}</span>}
+    </div>
+  )
+  return (
+    <>
+      {error && <div className="alerta alerta-error campo-completo">No se pudieron cargar los documentos legales: {error}</div>}
+      {casilla('aceptaTerminos', 'terminos', (enlace) => <>{enlace} de PagoFácil.</>)}
+      {casilla('aceptaPrivacidad', 'privacidad', (enlace) => <>{enlace} y consiento el tratamiento de mis datos personales y patrimoniales para abrir mi cuenta.</>)}
+      {abierto && legales && (
+        <DocumentoLegal documento={legales[abierto]} onCerrar={() => setAbierto(null)}
+                        onAceptar={() => { set(abierto === 'terminos' ? 'aceptaTerminos' : 'aceptaPrivacidad', true); setAbierto(null) }} />
+      )}
+    </>
   )
 }
 
@@ -286,8 +407,9 @@ export const CLIENTE_VACIO = {
   nombre: '', segundoNombre: '', apellidoPaterno: '', apellidoMaterno: '', fechaNacimiento: '', sexo: '', estadoCivil: '',
   nacionalidad: 'MX', entidadNacimiento: '', curp: '', rfc: '', correo: '', telefonoMovil: '', telefonoAlterno: '',
   domicilio: { calle: '', numeroExterior: '', numeroInterior: '', colonia: '', municipio: '', estado: '', codigoPostal: '', pais: 'MX' },
-  ocupacion: '', empresa: '', ingresoMensual: '', rangoIngreso: '',
-  password: '', confirmarPassword: '', pin: '', aceptaTerminos: false,
+  sectorLaboral: '', ocupacion: '', empresa: '', ingresoMensual: '', rangoIngreso: '',
+  password: '', confirmarPassword: '', pin: '', aceptaTerminos: false, aceptaPrivacidad: false,
+  idVerificacionCorreo: '', correoVerificado: '',
 }
 
 /** Prepara el cuerpo que espera el backend (recorta espacios y convierte el ingreso a número). */

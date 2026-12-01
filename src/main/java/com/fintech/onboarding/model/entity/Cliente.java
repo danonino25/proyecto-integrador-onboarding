@@ -91,6 +91,11 @@ public class Cliente {
     private String telefonoAlterno;
 
     // ---------- Información laboral
+    /** Clave del catálogo de sectores (CatalogoLaboral). Nula solo en registros anteriores al catálogo. */
+    @Column(name = "sector_laboral", length = 3)
+    private String sectorLaboral;
+
+    /** Puesto de trabajo, del catálogo de puestos del sector. */
     @Column(nullable = false, length = 100)
     private String ocupacion;
 
@@ -119,6 +124,19 @@ public class Cliente {
 
     @Column(name = "motivo_baja", length = 200)
     private String motivoBaja;
+
+    // ---------- Consentimiento (evidencia de qué versión aceptó y cuándo)
+    @Column(name = "version_terminos", length = 20, updatable = false)
+    private String versionTerminos;
+
+    @Column(name = "fecha_acepta_terminos", updatable = false)
+    private LocalDateTime fechaAceptaTerminos;
+
+    @Column(name = "version_privacidad", length = 20, updatable = false)
+    private String versionPrivacidad;
+
+    @Column(name = "fecha_acepta_privacidad", updatable = false)
+    private LocalDateTime fechaAceptaPrivacidad;
 
     @OneToOne(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private Domicilio domicilio;

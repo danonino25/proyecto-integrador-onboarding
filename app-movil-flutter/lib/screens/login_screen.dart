@@ -221,7 +221,7 @@ class _LoginScreenState extends State<LoginScreen> {
         TextFormField(
           controller: _usuario,
           keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.username],
+          autofillHints: const [AutofillHints.email],
           decoration: const InputDecoration(
             labelText: 'Correo electrónico',
             prefixIcon: Icon(Icons.mail_outline),
@@ -234,7 +234,9 @@ class _LoginScreenState extends State<LoginScreen> {
         TextFormField(
           controller: _password,
           obscureText: !_verPassword,
-          autofillHints: const [AutofillHints.password],
+          // Sin pista de autollenado: la contraseña no se sugiere ni se guarda automáticamente.
+          enableSuggestions: false,
+          autocorrect: false,
           decoration: InputDecoration(
             labelText: 'Contraseña',
             prefixIcon: const Icon(Icons.lock_outline),

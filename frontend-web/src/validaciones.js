@@ -28,8 +28,9 @@ export const AYUDA = {
   cp: '5 dígitos · al escribirlo completamos estado, municipio y colonias',
   calle: '2 a 100 caracteres',
   numero: '1 a 10 caracteres: letras, números, guion o /',
-  ocupacion: '2 a 100 caracteres',
-  empresa: '2 a 100 caracteres',
+  sector: 'Catálogo de sectores económicos (INEGI)',
+  ocupacion: 'Elige primero el sector',
+  empresa: '2 a 100 caracteres · si trabajas por tu cuenta escribe "Independiente"',
   ingreso: 'Mayor a cero · debe estar dentro del rango elegido',
   password: '8 a 64 caracteres con mayúscula, minúscula, número y carácter especial',
   pin: '4 dígitos · lo pediremos para autorizar cada compra',
@@ -106,8 +107,11 @@ export function validarDatos(d, catalogos) {
   if (!largo(dom.estado, 2, 60)) e['domicilio.estado'] = 'El estado es obligatorio'
   if (!dom.pais) e['domicilio.pais'] = 'Selecciona el país'
 
-  if (!largo(d.ocupacion, 2, 100)) e.ocupacion = 'La ocupación debe tener entre 2 y 100 caracteres'
-  else if (!RX.texto.test(d.ocupacion.trim())) e.ocupacion = 'Contiene caracteres no permitidos'
+  const sector = catalogos?.sectoresLaborales?.find((s) => s.clave === d.sectorLaboral)
+  if (!d.sectorLaboral) e.sectorLaboral = 'Selecciona el sector en el que trabajas'
+  else if (catalogos?.sectoresLaborales && !sector) e.sectorLaboral = 'El sector no existe en el catálogo'
+  if (!d.ocupacion) e.ocupacion = 'Selecciona tu puesto de trabajo'
+  else if (sector && !sector.puestos.includes(d.ocupacion)) e.ocupacion = `Selecciona un puesto del sector ${sector.nombre}`
   if (!largo(d.empresa, 2, 100)) e.empresa = 'La empresa debe tener entre 2 y 100 caracteres'
   else if (!RX.empresa.test(d.empresa.trim())) e.empresa = 'Contiene caracteres no permitidos'
   if (!d.rangoIngreso) e.rangoIngreso = 'Selecciona el rango de ingreso'
@@ -145,7 +149,8 @@ export function validarAcceso(d) {
   if (!d.confirmarPassword) e.confirmarPassword = 'Confirma la contraseña'
   else if (d.confirmarPassword !== d.password) e.confirmarPassword = 'Las contraseñas no coinciden'
   if (!RX.pin.test(d.pin || '')) e.pin = 'El PIN debe tener exactamente 4 dígitos'
-  if (!d.aceptaTerminos) e.aceptaTerminos = 'Debes aceptar el aviso de privacidad'
+  if (!d.aceptaTerminos) e.aceptaTerminos = 'Debes leer y aceptar los términos y condiciones'
+  if (!d.aceptaPrivacidad) e.aceptaPrivacidad = 'Debes leer y aceptar el aviso de privacidad'
   return e
 }
 

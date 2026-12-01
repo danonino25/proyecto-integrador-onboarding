@@ -76,9 +76,14 @@ public class DatosClienteRequest {
     private DomicilioRequest domicilio;
 
     // ---------- Información laboral
-    @NotBlank(message = "La ocupación es obligatoria")
-    @Size(min = 2, max = 100, message = "La ocupación debe tener entre 2 y 100 caracteres")
-    @Pattern(regexp = Reglas.TEXTO_GENERAL, message = "La ocupación contiene caracteres no permitidos")
+    @NotBlank(message = "Selecciona el sector en el que trabajas")
+    @Pattern(regexp = "^[A-Z]{3}$", message = "El sector laboral debe ser un valor del catálogo")
+    private String sectorLaboral;
+
+    /** Puesto: debe pertenecer al sector elegido (catálogo de puestos, se valida en el servicio). */
+    @NotBlank(message = "Selecciona tu puesto de trabajo")
+    @Size(min = 2, max = 100, message = "El puesto debe tener entre 2 y 100 caracteres")
+    @Pattern(regexp = Reglas.TEXTO_GENERAL, message = "El puesto contiene caracteres no permitidos")
     private String ocupacion;
 
     @NotBlank(message = "La empresa es obligatoria")

@@ -42,3 +42,9 @@ gestopago.properties
 ### Documentos privados ###
 docs/DESPLIEGUE.md
 docs/SUSTENTACION.md
+
+### Credenciales locales (correo, etc.) ###
+local.properties
+
+### Cache de Vite ###
+frontend-web/.vite/

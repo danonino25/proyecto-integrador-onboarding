@@ -74,8 +74,11 @@ export const api = {
   paises: () => llamar('GET', '/api/catalogos/paises'),
   codigoPostal: (codigoPostal) => post('/api/catalogos/codigo-postal', { codigoPostal }),
   calcularCurp: (datos) => post('/api/catalogos/curp', datos),
+  legales: () => llamar('GET', '/api/catalogos/legales'),
 
   // Clientes
+  verificarCorreo: (correo, nombre) => post('/api/clientes/verificar-correo', { correo, nombre }),
+  confirmarCorreo: (idVerificacion, codigo) => post('/api/clientes/confirmar-correo', { idVerificacion, codigo }),
   registrarCliente: (datos) => post('/api/clientes', datos),
   clientes: () => llamar('GET', '/api/clientes'),
   buscarClientes: (filtros) => post('/api/clientes/buscar', filtros),
@@ -91,7 +94,21 @@ export const api = {
   cambiarPassword: (datos) => llamar('PUT', '/api/usuarios/password', datos),
 }
 
-export const imagen = (url) => (!url ? null : url.startsWith('http') ? url : API_URL + url)
+// Correos con los que se inició sesión en este navegador, para sugerirlos en el login.
+// Solo se guarda el correo: la contraseña NUNCA se almacena.
+const CLAVE_CORREOS = 'pf_correos_recientes'
+export const correosRecientes = {
+  lista: () => { try { const l = JSON.parse(localStorage.getItem(CLAVE_CORREOS) || '[]'); return Array.isArray(l) ? l.filter((c) => typeof c === 'string').slice(0, 5) : [] } catch { return [] } },
+  agregar: (correo) => {
+    const c = (correo || '').trim().toLowerCase()
+    if (!c) return
+    localStorage.setItem(CLAVE_CORREOS, JSON.stringify([c, ...correosRecientes.lista().filter((x) => x !== c)].slice(0, 5)))
+  },
+  quitar: (correo) => localStorage.setItem(CLAVE_CORREOS, JSON.stringify(correosRecientes.lista().filter((x) => x !== correo))),
+  limpiar: () => localStorage.removeItem(CLAVE_CORREOS),
+}
+
+export const imagen =(url) => (!url ? null : url.startsWith('http') ? url : API_URL + url)
 
 export const dinero = (n) =>
   n == null ? '—' : Number(n).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
