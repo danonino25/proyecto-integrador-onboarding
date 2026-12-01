@@ -1,4 +1,4 @@
-# Ecosistema de comercio digital con Gestopago (Unidad II)
+# Ecosistema de comercio digital con Gestopago 
 
 Una Web y una App móvil que comparten usuarios y consumen **un mismo backend REST**, desplegado en **Render** con base de datos **PostgreSQL en Supabase**.
 
@@ -6,7 +6,7 @@ Una Web y una App móvil que comparten usuarios y consumen **un mismo backend RE
 > - `INTERNO` (por defecto, modo de evaluación acordado con el profesor): catálogo y compras sobre nuestra base de datos en la nube, con el mismo contrato de códigos que Gestopago (01 = exitosa, 82 = pendiente…).
 > - `GESTOPAGO`: integración real con la API de Gestopago, descrita en la sección 2.
 >
-> 📄 **Despliegue paso a paso:** [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) · 🎓 **Guía de sustentación:** [docs/SUSTENTACION.md](docs/SUSTENTACION.md)
+
 
 | Carpeta | Tecnología | Qué hace |
 |---|---|---|
@@ -25,7 +25,7 @@ Las credenciales, el cifrado y los límites de Gestopago viven **solo en el back
 
 ---
 
-## 1. Reglas del profesor que se respetan
+## 1. Reglas de Desarrollo Unidad 2
 
 - **Sin `@PathVariable` ni `@RequestParam`**: todos los endpoints son `POST` con un DTO `@Valid @RequestBody` (filtros y paginación incluidos).
 - Errores centralizados en `@RestControllerAdvice` (`ValidadorCampos`) con el formato `GenericResponse { codigo, mensaje, datos }`, sin trazas técnicas.
