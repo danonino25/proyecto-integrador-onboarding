@@ -48,7 +48,8 @@ export function DetalleCliente({ cliente }) {
         <section>
           <h4>Información laboral</h4>
           <dl className="detalle">
-            <dt>Ocupación</dt><dd>{cliente.ocupacion}</dd>
+            <dt>Sector</dt><dd>{cliente.sectorLaboralDescripcion || '—'}</dd>
+            <dt>Puesto</dt><dd>{cliente.ocupacion}</dd>
             <dt>Empresa</dt><dd>{cliente.empresa}</dd>
             <dt>Ingreso mensual</dt><dd>{dinero(cliente.ingresoMensual)}</dd>
             <dt>Rango</dt><dd>{cliente.rangoIngresoDescripcion}</dd>
@@ -64,6 +65,8 @@ export function DetalleCliente({ cliente }) {
             ))}
             <dt>Usuario</dt><dd>{cliente.usuario?.correo} · {cliente.usuario?.activo ? 'activo' : 'inactivo'}</dd>
             <dt>Último acceso</dt><dd>{fechaHora(cliente.usuario?.ultimoAcceso)}</dd>
+            <dt>Términos</dt><dd>{cliente.consentimiento?.versionTerminos ? `v${cliente.consentimiento.versionTerminos} · ${fechaHora(cliente.consentimiento.fechaAceptaTerminos)}` : '—'}</dd>
+            <dt>Aviso de privacidad</dt><dd>{cliente.consentimiento?.versionPrivacidad ? `v${cliente.consentimiento.versionPrivacidad} · ${fechaHora(cliente.consentimiento.fechaAceptaPrivacidad)}` : '—'}</dd>
           </dl>
         </section>
       </div>
@@ -76,7 +79,7 @@ const aFormulario = (c) => ({
   fechaNacimiento: c.fechaNacimiento, sexo: c.sexo, estadoCivil: c.estadoCivil, nacionalidad: c.nacionalidad,
   entidadNacimiento: c.entidadNacimiento, correo: c.correo, telefonoMovil: c.telefonoMovil, telefonoAlterno: c.telefonoAlterno || '',
   domicilio: { ...c.domicilio, numeroInterior: c.domicilio.numeroInterior || '' },
-  ocupacion: c.ocupacion, empresa: c.empresa, ingresoMensual: String(c.ingresoMensual), rangoIngreso: c.rangoIngreso,
+  sectorLaboral: c.sectorLaboral || '', ocupacion: c.ocupacion, empresa: c.empresa, ingresoMensual: String(c.ingresoMensual), rangoIngreso: c.rangoIngreso,
 })
 
 /** Edición del cliente: CURP, RFC y número de cuenta se muestran pero NO se pueden modificar. */

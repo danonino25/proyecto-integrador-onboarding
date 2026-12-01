@@ -24,9 +24,13 @@ services:
         sync: false
       - key: URL_WEB             # https://pagofacil-web.onrender.com (enlace en los correos)
         sync: false
-      - key: BREVO_API_KEY       # API key de Brevo para enviar correos (opcional)
+      - key: BREVO_API_KEY       # API key de Brevo: OBLIGATORIA para que los códigos lleguen al correo
         sync: false
       - key: MAIL_FROM           # remitente verificado en Brevo
+        sync: false
+      - key: OTP_MOSTRAR_EN_RESPUESTA  # false = los códigos nunca se muestran en pantalla, solo llegan al correo
+        value: "false"
+      - key: CORREO_CONTACTO     # correo de contacto en términos y aviso de privacidad (derechos ARCO)
         sync: false
       - key: SALDO_INICIAL
         value: "1000.00"

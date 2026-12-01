@@ -46,13 +46,14 @@ public class ClienteService {
     private final ControlAcceso acceso;
     private final PasswordEncoder passwordEncoder;
     private final NotificacionService notificaciones;
+    private final VerificacionCorreoService verificacionCorreo;
     private final BigDecimal saldoInicial;
     private final SecureRandom random = new SecureRandom();
 
     public ClienteService(ClienteRepository clienteRepository, CuentaRepository cuentaRepository,
                           UsuarioRepository usuarioRepository, SesionRepository sesionRepository,
                           CatalogoReferenciaService catalogos, ControlAcceso acceso, PasswordEncoder passwordEncoder,
-                          NotificacionService notificaciones,
+                          NotificacionService notificaciones, VerificacionCorreoService verificacionCorreo,
                           @Value("${app.cuentas.saldo-inicial:1000.00}") BigDecimal saldoInicial) {
         if (saldoInicial.signum() < 0) {
             throw new IllegalStateException("app.cuentas.saldo-inicial no puede ser negativo");
@@ -65,6 +66,7 @@ public class ClienteService {
         this.acceso = acceso;
         this.passwordEncoder = passwordEncoder;
         this.notificaciones = notificaciones;
+        this.verificacionCorreo = verificacionCorreo;
         this.saldoInicial = saldoInicial;
     }
 
@@ -93,11 +95,19 @@ public class ClienteService {
             throw new CorreoDuplicadoException();
         }
 
+        // El correo debe haberse comprobado con el código enviado a esa dirección (demuestra que existe y es del cliente).
+        verificacionCorreo.consumir(r.getIdVerificacionCorreo(), r.getCorreo());
+
         Cliente cliente = new Cliente();
         cliente.setCurp(r.getCurp());
         cliente.setRfc(r.getRfc());
         aplicarDatos(cliente, r);
         cliente.setActivo(true);
+        LocalDateTime aceptacion = LocalDateTime.now();
+        cliente.setVersionTerminos(DocumentosLegales.VERSION_TERMINOS);
+        cliente.setFechaAceptaTerminos(aceptacion);
+        cliente.setVersionPrivacidad(DocumentosLegales.VERSION_PRIVACIDAD);
+        cliente.setFechaAceptaPrivacidad(aceptacion);
 
         Domicilio domicilio = new Domicilio();
         domicilio.setCliente(cliente);
@@ -294,6 +304,11 @@ public class ClienteService {
                 }
             }
         }
+        CatalogoLaboral.sector(r.getSectorLaboral()).ifPresentOrElse(sector -> {
+            if (!sector.tienePuesto(r.getOcupacion())) {
+                e.put("ocupacion", "Selecciona un puesto del catálogo del sector " + sector.nombre());
+            }
+        }, () -> e.put("sectorLaboral", "El sector laboral no existe en el catálogo"));
         catalogos.rango(r.getRangoIngreso()).ifPresentOrElse(rango -> {
             if (r.getIngresoMensual() != null && (r.getIngresoMensual().compareTo(rango.minimo()) < 0 || r.getIngresoMensual().compareTo(rango.maximo()) > 0)) {
                 e.put("ingresoMensual", "El ingreso no corresponde al rango seleccionado (" + rango.nombre() + ")");
@@ -333,7 +348,10 @@ public class ClienteService {
         c.setCorreo(r.getCorreo());
         c.setTelefonoMovil(r.getTelefonoMovil());
         c.setTelefonoAlterno(r.getTelefonoAlterno());
-        c.setOcupacion(r.getOcupacion());
+        c.setSectorLaboral(r.getSectorLaboral());
+        // Se guarda el nombre oficial del puesto tal como aparece en el catálogo.
+        c.setOcupacion(CatalogoLaboral.sector(r.getSectorLaboral()).flatMap(s -> s.puestos().stream()
+                .filter(p -> p.equalsIgnoreCase(r.getOcupacion().trim())).findFirst()).orElse(r.getOcupacion()));
         c.setEmpresa(r.getEmpresa());
         c.setIngresoMensual(r.getIngresoMensual());
         c.setRangoIngreso(r.getRangoIngreso());

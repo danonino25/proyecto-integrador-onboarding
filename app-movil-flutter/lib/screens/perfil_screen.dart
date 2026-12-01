@@ -116,7 +116,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
         ('C.P.', txt(d['codigoPostal'])),
       ]),
       _seccion('Información laboral', Icons.work_outline, [
-        ('Ocupación', txt(c['ocupacion'])),
+        ('Sector', txt(c['sectorLaboralDescripcion'])),
+        ('Puesto', txt(c['ocupacion'])),
         ('Empresa', txt(c['empresa'])),
         ('Ingreso', '${dinero(c['ingresoMensual'] as num?)} · ${txt(c['rangoIngresoDescripcion'])}'),
       ]),
@@ -124,6 +125,11 @@ class _PerfilScreenState extends State<PerfilScreen> {
         for (final cu in cuentas)
           (cu['numeroCuenta'].toString(), '${dinero(cu['saldo'] as num?)} ${cu['moneda']} · ${cu['estatus']}'),
       ], nota: 'El número de cuenta no se puede modificar.'),
+      if (c['consentimiento'] is Map && c['consentimiento']['versionTerminos'] != null)
+        _seccion('Consentimientos', Icons.verified_user_outlined, [
+          ('Términos', 'v${c['consentimiento']['versionTerminos']} · ${fecha(c['consentimiento']['fechaAceptaTerminos'])}'),
+          ('Privacidad', 'v${c['consentimiento']['versionPrivacidad']} · ${fecha(c['consentimiento']['fechaAceptaPrivacidad'])}'),
+        ]),
       const SizedBox(height: 6),
       FilledButton.icon(
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),

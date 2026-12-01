@@ -39,8 +39,11 @@ final class ClienteMapper {
                 Period.between(c.getFechaNacimiento(), LocalDate.now()).getYears(), c.getCurp(), c.getRfc(),
                 c.getSexo().name(), c.getSexo().getDescripcion(), c.getNacionalidad(), c.getEntidadNacimiento(),
                 c.getEstadoCivil().name(), c.getEstadoCivil().getDescripcion(), c.getCorreo(), c.getTelefonoMovil(),
-                c.getTelefonoAlterno(), dom, c.getOcupacion(), c.getEmpresa(), c.getIngresoMensual(), c.getRangoIngreso(),
+                c.getTelefonoAlterno(), dom, c.getSectorLaboral(),
+                CatalogoLaboral.sector(c.getSectorLaboral()).map(CatalogoLaboral.Sector::nombre).orElse(null), c.getOcupacion(), c.getEmpresa(), c.getIngresoMensual(), c.getRangoIngreso(),
                 rangoDescripcion, Boolean.TRUE.equals(c.getActivo()), c.getFechaRegistro(), c.getFechaActualizacion(),
-                c.getFechaBaja(), c.getMotivoBaja(), c.getCuentas().stream().map(ClienteMapper::cuenta).toList(), usr);
+                c.getFechaBaja(), c.getMotivoBaja(), c.getCuentas().stream().map(ClienteMapper::cuenta).toList(), usr,
+                new ClienteResponse.Consentimiento(c.getVersionTerminos(), c.getFechaAceptaTerminos(),
+                        c.getVersionPrivacidad(), c.getFechaAceptaPrivacidad()));
     }
 }

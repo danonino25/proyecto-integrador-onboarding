@@ -117,7 +117,7 @@ Estado de la API de Gestopago al 24/11/2026: autenticación y `validateMe` corre
 ### Seguridad
 - **JWT HS256** propio (2 h) + tabla `sesiones`. Cada petición valida la firma **y** que la sesión siga activa: si inicias sesión en otro dispositivo, el token anterior deja de servir de inmediato.
 - **Sesión única:** el login detecta la sesión activa (409). El cierre de la anterior ocurre **solo después de validar el 2FA**.
-- **2FA validado en servidor:** OTP de 6 dígitos guardado con BCrypt, vence en 5 min y admite 3 intentos. Se imprime en la consola del backend; para la demo también viaja en `otpDemo` (`app.otp.mostrar-en-respuesta`, ponlo en `false` fuera de la demo).
+- **2FA validado en servidor:** OTP de 6 dígitos guardado con BCrypt, vence en 5 min y admite 3 intentos. Se envía al correo del usuario. Solo si no hay servicio de correo configurado (desarrollo local) se imprime en la consola del backend. `app.otp.mostrar-en-respuesta` (`OTP_MOSTRAR_EN_RESPUESTA`) ahora es `false` por defecto: el código ya no aparece en pantalla.
 - Contraseñas con BCrypt, PIN de cuenta para cada compra, CORS limitado a `localhost`, XML de Gestopago leído con protección XXE.
 - **HTTPS:** toda la comunicación con Gestopago es HTTPS. Para servir nuestro backend en HTTPS ver la sección 6.
 
@@ -215,12 +215,21 @@ Después apunta la Web (`VITE_API_URL=https://localhost:8443`) y la App (`--dart
 | GET /cuentas/{n} | `POST /api/cuentas/consultar`, `POST /api/cuentas/saldo`, `GET /api/cuentas/activas` |
 | GET /usuarios/{id} | `POST /api/usuarios/consultar` |
 | PUT /usuarios/{id}/password | `PUT /api/usuarios/password` |
-| Catálogos | `GET /api/catalogos`, `GET /api/catalogos/paises`, `POST /api/catalogos/codigo-postal`, `POST /api/catalogos/curp` |
+| Catálogos | `GET /api/catalogos` (incluye `sectoresLaborales` con sus puestos), `GET /api/catalogos/paises`, `POST /api/catalogos/codigo-postal`, `POST /api/catalogos/curp`, `GET /api/catalogos/legales` (términos y aviso de privacidad) |
+| Verificación del correo (registro) | `POST /api/clientes/verificar-correo` `{correo, nombre}` → envía un código de 6 dígitos · `POST /api/clientes/confirmar-correo` `{idVerificacion, codigo}` → el registro exige `idVerificacionCorreo` |
 
-**Códigos de error (`GenericResponse.codigo`):** 1 validación (400) · 8 duplicado CURP/RFC/correo (409) · 9 acceso denegado (403) · 10 credenciales (401) · 11 usuario inactivo (403). Bloqueo de 15 min tras 5 intentos fallidos.
+**Códigos de error (`GenericResponse.codigo`):** 1 validación (400) · 8 duplicado CURP/RFC/correo (409) · 9 acceso denegado (403) · 10 credenciales (401) · 11 usuario inactivo (403) · 12 no se pudo enviar el correo (503) · 13 demasiadas solicitudes de código (429). Bloqueo de 15 min tras 5 intentos fallidos.
+
+**Correo real y no registrado:** antes de crear la cuenta se valida el formato, errores de dedo comunes (`gmial.com` → sugiere `gmail.com`), dominios de ejemplo y correos temporales, que el dominio exista y reciba correo (registro MX en DNS) y que no esté registrado. Después se envía un código de 6 dígitos (vence en 10 min, 5 intentos, reenvío cada 60 s, máximo 5 por hora) y el registro solo procede con el comprobante confirmado (válido 30 min, un solo uso).
+
+**Información laboral:** sector (17 sectores basados en SINCO/INEGI) y puesto del catálogo de ese sector; el servidor rechaza un puesto que no pertenezca al sector.
+
+**Términos y aviso de privacidad:** el texto completo se lee en una ventana y se aceptan por separado (casillas obligatorias). Se guarda en el cliente la versión aceptada y la fecha (`version_terminos`, `fecha_acepta_terminos`, `version_privacidad`, `fecha_acepta_privacidad`).
+
+**Inicio de sesión:** la Web recuerda solo los correos usados en ese navegador (se pueden olvidar con ✕); la contraseña nunca se guarda y el campo no se autollena al abrir la página.
 
 **Datos de prueba (contraseña `Demo1234!`):** juan.perez, ana.lopez (clientes activos), carlos.ruiz (inactivo) y `ejecutivo@pagofacil.mx` (rol EJECUTIVO: panel de clientes en la Web).
 
-**Correos (Render):** `BREVO_API_KEY`, `MAIL_FROM`, `URL_WEB` (o SMTP con `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`). Sin ellas, los correos solo se registran en el log.
+**Correos (Render):** `BREVO_API_KEY`, `MAIL_FROM`, `URL_WEB` (o SMTP con `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`). Son necesarias para que los códigos lleguen al correo; sin ellas los códigos solo se imprimen en la consola del backend. Para probar en tu computadora puedes ponerlas en `local.properties` (ignorado por git), por ejemplo `app.correo.brevo-api-key=...` y `app.correo.remitente=...`.
 
-**Supabase:** el esquema cambió; antes de redesplegar borra las tablas anteriores (`usuarios`, `cuentas`, etc.) para que Hibernate las cree de nuevo y se cargue `import.sql`.
+**Supabase:** con `ddl-auto=update`, Hibernate agrega solo las columnas nuevas de `clientes` (sector y consentimientos) y la tabla `verificaciones_correo`; no hace falta borrar nada. Los clientes creados antes quedan sin sector: se les pide al editar su información.

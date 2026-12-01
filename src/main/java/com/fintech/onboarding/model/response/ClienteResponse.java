@@ -28,6 +28,8 @@ public record ClienteResponse(
         String telefonoMovil,
         String telefonoAlterno,
         Domicilio domicilio,
+        String sectorLaboral,
+        String sectorLaboralDescripcion,
         String ocupacion,
         String empresa,
         BigDecimal ingresoMensual,
@@ -39,8 +41,13 @@ public record ClienteResponse(
         LocalDateTime fechaBaja,
         String motivoBaja,
         List<CuentaDetalleResponse> cuentas,
-        Usuario usuario
+        Usuario usuario,
+        Consentimiento consentimiento
 ) {
+    /** Versión de los términos y del aviso de privacidad que aceptó el cliente, con su fecha. */
+    public record Consentimiento(String versionTerminos, LocalDateTime fechaAceptaTerminos,
+                                 String versionPrivacidad, LocalDateTime fechaAceptaPrivacidad) {}
+
     public record Domicilio(String calle, String numeroExterior, String numeroInterior, String colonia, String municipio,
                             String estado, String codigoPostal, String pais) {}
 

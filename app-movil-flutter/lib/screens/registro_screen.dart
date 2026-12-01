@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/cliente_service.dart';
 import '../utils/formato.dart';
 import '../utils/validaciones.dart';
+import '../widgets/documento_legal_dialog.dart';
 import '../widgets/sesion_activa_dialog.dart';
 import '../widgets/vidrio.dart';
 import 'otp_screen.dart';
@@ -30,7 +33,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
   final c = <String, TextEditingController>{
     for (final k in ['nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'curp', 'rfc', 'correo', 'telefonoMovil',
       'telefonoAlterno', 'codigoPostal', 'municipio', 'colonia', 'calle', 'numeroExterior', 'numeroInterior', 'estadoTexto',
-      'ocupacion', 'empresa', 'ingresoMensual', 'password', 'confirmarPassword', 'pin'])
+      'empresa', 'ingresoMensual', 'password', 'confirmarPassword', 'pin', 'codigoCorreo'])
       k: TextEditingController(),
   };
 
@@ -38,9 +41,17 @@ class _RegistroScreenState extends State<RegistroScreen> {
   String? _errorCatalogos;
   int _paso = 0;
   DateTime? _fechaNacimiento;
-  String? _sexo, _estadoCivil, _entidad, _rango, _estado;
+  String? _sexo, _estadoCivil, _entidad, _rango, _estado, _sector, _puesto;
   String _nacionalidad = 'MX', _pais = 'MX';
-  bool _acepta = false, _verPassword = false, _enviando = false, _calculando = false;
+  bool _aceptaTerminos = false, _aceptaPrivacidad = false, _verPassword = false, _enviando = false, _calculando = false;
+
+  // Verificación del correo: código enviado a la dirección; el registro exige el comprobante.
+  Map<String, dynamic>? _envioCorreo;
+  String? _idVerificacion, _correoVerificado, _mensajeCorreo, _errorCorreo;
+  bool _procesandoCorreo = false;
+  int _espera = 0;
+  Timer? _temporizador;
+  Map<String, DocumentoLegal>? _legales;
   List<String> _colonias = [];
   String? _mensajeCp, _notaCurp;
   String _ultimoCp = '';
@@ -52,10 +63,13 @@ class _RegistroScreenState extends State<RegistroScreen> {
     _servicio.catalogos().then((v) => setState(() => _cat = v)).catchError((e) => setState(() => _errorCatalogos = '$e'));
     c['password']!.addListener(() => setState(() {}));
     c['curp']!.addListener(() => setState(() {}));
+    c['codigoCorreo']!.addListener(() => setState(() {}));
+    _servicio.legales().then((v) { if (mounted) setState(() => _legales = v); }).catchError((_) {});
   }
 
   @override
   void dispose() {
+    _temporizador?.cancel();
     for (final x in c.values) {
       x.dispose();
     }
@@ -70,8 +84,16 @@ class _RegistroScreenState extends State<RegistroScreen> {
     setState(() => _erroresServidor = {});
     if (!(_formularios[_paso].currentState?.validate() ?? true)) return;
     if (_paso == 0 && _fechaNacimiento == null) return;
-    if (_paso == 5 && !_acepta) {
-      _aviso('Debes aceptar el aviso de privacidad');
+    if (_paso == 2 && !_correoEstaVerificado) {
+      setState(() => _errorCorreo = 'Verifica tu correo con el código que te enviamos antes de continuar');
+      return;
+    }
+    if (_paso == 5 && !_aceptaTerminos) {
+      _aviso('Debes leer y aceptar los términos y condiciones');
+      return;
+    }
+    if (_paso == 5 && !_aceptaPrivacidad) {
+      _aviso('Debes leer y aceptar el aviso de privacidad');
       return;
     }
     setState(() => _paso++);
@@ -82,13 +104,105 @@ class _RegistroScreenState extends State<RegistroScreen> {
   int _pasoDeCampo(String campo) {
     if (campo.startsWith('domicilio.')) return 3;
     const mapa = {
-      'curp': 1, 'rfc': 1, 'correo': 2, 'telefonoMovil': 2, 'telefonoAlterno': 2, 'ocupacion': 4, 'empresa': 4,
-      'ingresoMensual': 4, 'rangoIngreso': 4, 'password': 5, 'confirmarPassword': 5, 'pin': 5, 'aceptaTerminos': 5,
+      'curp': 1, 'rfc': 1, 'correo': 2, 'telefonoMovil': 2, 'telefonoAlterno': 2, 'idVerificacionCorreo': 2,
+      'sectorLaboral': 4, 'ocupacion': 4, 'empresa': 4, 'ingresoMensual': 4, 'rangoIngreso': 4,
+      'password': 5, 'confirmarPassword': 5, 'pin': 5, 'aceptaTerminos': 5, 'aceptaPrivacidad': 5,
     };
     return mapa[campo] ?? 0;
   }
 
   // ------------------------------------------------------------------ servicios
+
+  bool get _correoEstaVerificado => _idVerificacion != null && _correoVerificado == _t('correo').toLowerCase();
+
+  void _alCambiarCorreo(String _) {
+    if (_envioCorreo == null && _idVerificacion == null && _errorCorreo == null) return;
+    // Un código enviado a otra dirección ya no sirve.
+    _temporizador?.cancel();
+    setState(() {
+      _envioCorreo = null;
+      _idVerificacion = null;
+      _correoVerificado = null;
+      _mensajeCorreo = null;
+      _errorCorreo = null;
+      _espera = 0;
+      c['codigoCorreo']!.clear();
+    });
+  }
+
+  Future<void> _enviarCodigoCorreo() async {
+    final correo = _t('correo').toLowerCase();
+    if (!Rx.correo.hasMatch(correo)) {
+      setState(() => _errorCorreo = 'Escribe un correo válido (nombre@dominio.com)');
+      return;
+    }
+    setState(() {
+      _procesandoCorreo = true;
+      _errorCorreo = null;
+    });
+    try {
+      final r = await _servicio.verificarCorreo(correo, _t('nombre'));
+      if (!mounted) return;
+      c['codigoCorreo']!.clear();
+      setState(() {
+        _envioCorreo = r.datos;
+        _mensajeCorreo = r.mensaje;
+        _espera = (r.datos['reenviarEnSegundos'] as num?)?.toInt() ?? 60;
+      });
+      _temporizador?.cancel();
+      _temporizador = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted || _espera <= 1) {
+          t.cancel();
+          if (mounted) setState(() => _espera = 0);
+          return;
+        }
+        setState(() => _espera--);
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _errorCorreo = e.erroresPorCampo['correo'] ?? e.mensaje);
+    } finally {
+      if (mounted) setState(() => _procesandoCorreo = false);
+    }
+  }
+
+  Future<void> _confirmarCodigoCorreo() async {
+    if (_envioCorreo == null || c['codigoCorreo']!.text.length != 6) return;
+    setState(() {
+      _procesandoCorreo = true;
+      _errorCorreo = null;
+    });
+    try {
+      final id = await _servicio.confirmarCorreo(_envioCorreo!['idVerificacion'].toString(), c['codigoCorreo']!.text);
+      if (!mounted) return;
+      _temporizador?.cancel();
+      setState(() {
+        _idVerificacion = id;
+        _correoVerificado = _t('correo').toLowerCase();
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _errorCorreo = e.mensaje);
+    } finally {
+      if (mounted) setState(() => _procesandoCorreo = false);
+    }
+  }
+
+  Future<void> _leerDocumento(String id) async {
+    var legales = _legales;
+    if (legales == null) {
+      try {
+        legales = await _servicio.legales();
+        if (mounted) setState(() => _legales = legales);
+      } on ApiException catch (e) {
+        _aviso('No se pudo cargar el documento: ${e.mensaje}');
+        return;
+      }
+    }
+    if (!mounted) return;
+    final acepto = await mostrarDocumentoLegal(context, legales[id]!);
+    if (acepto == true && mounted) {
+      setState(() => id == 'terminos' ? _aceptaTerminos = true : _aceptaPrivacidad = true);
+    }
+  }
 
   Future<void> _calcularCurp() async {
     if (c['nombre']!.text.trim().isEmpty || _fechaNacimiento == null || _sexo == null || _entidad == null) {
@@ -158,9 +272,11 @@ class _RegistroScreenState extends State<RegistroScreen> {
           'colonia': _t('colonia'), 'municipio': _t('municipio'), 'estado': _pais == 'MX' ? _estado : _t('estadoTexto'),
           'codigoPostal': _t('codigoPostal'), 'pais': _pais,
         },
-        'ocupacion': _t('ocupacion'), 'empresa': _t('empresa'), 'ingresoMensual': double.parse(c['ingresoMensual']!.text),
+        'sectorLaboral': _sector, 'ocupacion': _puesto, 'empresa': _t('empresa'),
+        'ingresoMensual': double.parse(c['ingresoMensual']!.text),
         'rangoIngreso': _rango, 'password': password, 'confirmarPassword': c['confirmarPassword']!.text,
-        'pin': c['pin']!.text, 'aceptaTerminos': _acepta,
+        'pin': c['pin']!.text, 'aceptaTerminos': _aceptaTerminos, 'aceptaPrivacidad': _aceptaPrivacidad,
+        'idVerificacionCorreo': _idVerificacion,
       });
       if (!mounted) return;
       _aviso('¡Cuenta ${r['cuenta']['numeroCuenta']} creada! Verifica tu identidad con el código.');
@@ -170,6 +286,13 @@ class _RegistroScreenState extends State<RegistroScreen> {
       setState(() {
         _erroresServidor = errores;
         if (errores.isNotEmpty) _paso = _pasoDeCampo(errores.keys.first);
+        // Si el comprobante del correo venció o ya se usó, se pide verificar de nuevo.
+        if (errores.containsKey('correo') || errores.containsKey('idVerificacionCorreo')) {
+          _idVerificacion = null;
+          _correoVerificado = null;
+          _envioCorreo = null;
+          _errorCorreo = errores['correo'] ?? errores['idVerificacionCorreo'];
+        }
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _formularios[_paso].currentState?.validate());
       _aviso(e.mensaje);
@@ -269,7 +392,8 @@ class _RegistroScreenState extends State<RegistroScreen> {
 
   Widget _campo(String k, String etiqueta, String ayuda, String? Function(String?) validador,
       {int? max, TextInputType? teclado, List<TextInputFormatter>? filtros, bool oculto = false, Widget? sufijo,
-      TextCapitalization mayus = TextCapitalization.none, String? campoServidor}) {
+      TextCapitalization mayus = TextCapitalization.none, String? campoServidor, ValueChanged<String>? alCambiar,
+      Iterable<String>? autofill}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
@@ -279,6 +403,8 @@ class _RegistroScreenState extends State<RegistroScreen> {
         inputFormatters: filtros,
         obscureText: oculto,
         textCapitalization: mayus,
+        onChanged: alCambiar,
+        autofillHints: autofill,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         decoration: InputDecoration(labelText: etiqueta, helperText: ayuda, helperMaxLines: 2, errorMaxLines: 3, suffixIcon: sufijo),
         validator: (v) => validador(v) ?? _srv(campoServidor ?? k),
@@ -392,13 +518,14 @@ class _RegistroScreenState extends State<RegistroScreen> {
     ]);
   }
 
-  Widget _contacto() => Column(children: [
-        _campo('correo', 'Correo electrónico', Ayuda.correo, (v) {
+  Widget _contacto() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _campo('correo', 'Correo electrónico', _correoEstaVerificado ? '✓ Correo verificado' : Ayuda.correo, (v) {
           final s = (v ?? '').trim();
           if (s.isEmpty) return 'El correo es obligatorio';
           if (s.length > 100) return 'Máximo 100 caracteres';
           return Rx.correo.hasMatch(s) ? null : 'Formato no válido (nombre@dominio.com)';
-        }, max: 100, teclado: TextInputType.emailAddress),
+        }, max: 100, teclado: TextInputType.emailAddress, alCambiar: _alCambiarCorreo, autofill: const [AutofillHints.email]),
+        if (!_correoEstaVerificado) _verificacionCorreo(),
         _campo('telefonoMovil', 'Teléfono móvil', Ayuda.telefono, (v) => Rx.telefono.hasMatch(v ?? '') ? null : 'Debe tener exactamente 10 dígitos',
             max: 10, teclado: TextInputType.phone, filtros: [_soloDigitos]),
         _campo('telefonoAlterno', 'Teléfono alternativo (opcional)', Ayuda.telefonoAlterno, (v) {
@@ -450,8 +577,15 @@ class _RegistroScreenState extends State<RegistroScreen> {
     final cat = _cat!;
     final rango = cat.rango(_rango);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _campo('ocupacion', 'Ocupación', Ayuda.texto100, (v) => validarLargo(v, 'La ocupación', 2, 100, patron: Rx.texto), max: 100),
-      _campo('empresa', 'Empresa', Ayuda.texto100, (v) => validarLargo(v, 'La empresa', 2, 100, patron: Rx.empresa), max: 100),
+      _selector('Sector', _sector, [for (final s in cat.sectoresLaborales) DropdownMenuItem(value: s.clave, child: Text(s.nombre, overflow: TextOverflow.ellipsis))],
+          (v) => setState(() {
+                _sector = v;
+                if (!(cat.sector(v)?.puestos.contains(_puesto) ?? false)) _puesto = null;
+              }), 'Selecciona el sector en el que trabajas', ayuda: 'Catálogo de sectores económicos (INEGI)'),
+      _selector('Puesto', _puesto, [for (final p in cat.sector(_sector)?.puestos ?? const <String>[]) DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))],
+          (v) => setState(() => _puesto = v), _sector == null ? 'Primero elige el sector' : 'Selecciona tu puesto',
+          ayuda: _sector == null ? 'Elige primero el sector' : '${cat.sector(_sector)!.puestos.length} puestos del sector', key: ValueKey('puesto-$_sector')),
+      _campo('empresa', 'Empresa', 'Si trabajas por tu cuenta escribe "Independiente"', (v) => validarLargo(v, 'La empresa', 2, 100, patron: Rx.empresa), max: 100),
       _selector('Rango de ingreso mensual', _rango, [for (final r in cat.rangosIngreso) DropdownMenuItem(value: r.clave, child: Text(r.nombre))],
           (v) => setState(() => _rango = v), 'Selecciona el rango de ingreso', ayuda: 'Catálogo de rangos'),
       _campo('ingresoMensual', 'Ingreso mensual exacto', rango == null ? 'Mayor a cero' : 'Entre ${dinero(rango.minimo)} y ${dinero(rango.maximo)}',
@@ -491,14 +625,89 @@ class _RegistroScreenState extends State<RegistroScreen> {
       _campo('confirmarPassword', 'Confirmar contraseña', 'Escríbela de nuevo', (v) => v == c['password']!.text ? null : 'Las contraseñas no coinciden', max: 64, oculto: !_verPassword),
       _campo('pin', 'PIN para pagar', Ayuda.pin, (v) => Rx.pin.hasMatch(v ?? '') ? null : 'El PIN debe tener exactamente 4 dígitos',
           max: 4, oculto: true, teclado: TextInputType.number, filtros: [_soloDigitos]),
-      CheckboxListTile(
-        value: _acepta,
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
-        onChanged: (v) => setState(() => _acepta = v ?? false),
-        title: const Text('Acepto el aviso de privacidad y el uso de mis datos para abrir mi cuenta.'),
-      ),
+      _casillaLegal('terminos', _aceptaTerminos, 'los términos y condiciones', ' de PagoFácil.', (v) => setState(() => _aceptaTerminos = v)),
+      _casillaLegal('privacidad', _aceptaPrivacidad, 'el aviso de privacidad',
+          ' y consiento el tratamiento de mis datos personales y patrimoniales para abrir mi cuenta.', (v) => setState(() => _aceptaPrivacidad = v)),
     ]);
+  }
+
+  Widget _casillaLegal(String id, bool valor, String enlace, String resto, ValueChanged<bool> onChanged) {
+    final error = _srv(id == 'terminos' ? 'aceptaTerminos' : 'aceptaPrivacidad');
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Checkbox(value: valor, onChanged: (v) => onChanged(v ?? false)),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Wrap(children: [
+                const Text('He leído y acepto '),
+                InkWell(
+                  onTap: () => _leerDocumento(id),
+                  child: Text(enlace, style: const TextStyle(color: Paleta.primarioOscuro, fontWeight: FontWeight.w700, decoration: TextDecoration.underline)),
+                ),
+                Text(resto),
+              ]),
+            ),
+          ),
+        ]),
+        if (error != null) Padding(padding: const EdgeInsets.only(left: 12), child: Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12))),
+      ]),
+    );
+  }
+
+  Widget _verificacionCorreo() {
+    final codigo = c['codigoCorreo']!.text;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .6), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_envioCorreo == null) ...[
+          const Text('Te enviaremos un código de 6 dígitos para confirmar que el correo es tuyo.', style: TextStyle(color: Paleta.sutil, fontSize: 13)),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _procesandoCorreo ? null : _enviarCodigoCorreo,
+            icon: const Icon(Icons.mark_email_read_outlined),
+            label: Text(_procesandoCorreo ? 'Enviando…' : 'Enviar código'),
+          ),
+        ] else ...[
+          Text('${_mensajeCorreo ?? 'Escribe el código que enviamos a ${_envioCorreo!['destino']}'}. Revisa también tu carpeta de spam.',
+              style: const TextStyle(color: Paleta.sutil, fontSize: 13)),
+          if (_envioCorreo!['codigoDemo'] != null)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text('Servidor de pruebas sin correo — código: ${_envioCorreo!['codigoDemo']}')),
+          const SizedBox(height: 10),
+          TextField(
+            controller: c['codigoCorreo'],
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            inputFormatters: [_soloDigitos],
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 22, letterSpacing: 8, fontWeight: FontWeight.w700),
+            decoration: const InputDecoration(labelText: 'Código de verificación', counterText: ''),
+            onSubmitted: (_) => _confirmarCodigoCorreo(),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: _procesandoCorreo || codigo.length != 6 ? null : _confirmarCodigoCorreo,
+                child: Text(_procesandoCorreo ? 'Verificando…' : 'Verificar'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: _procesandoCorreo || _espera > 0 ? null : _enviarCodigoCorreo,
+              child: Text(_espera > 0 ? 'Reenviar en $_espera s' : 'Reenviar'),
+            ),
+          ]),
+        ],
+        if (_errorCorreo != null)
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(_errorCorreo!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600))),
+      ]),
+    );
   }
 
   Widget _revision() {
@@ -519,9 +728,9 @@ class _RegistroScreenState extends State<RegistroScreen> {
       fila('Nacionalidad', cat.nombrePais(_nacionalidad)),
       fila('CURP', _t('curp').toUpperCase()),
       fila('RFC', _t('rfc').toUpperCase()),
-      fila('Contacto', '${_t('correo')} · ${_t('telefonoMovil')}'),
+      fila('Contacto', '${_t('correo')} ✓ · ${_t('telefonoMovil')}'),
       fila('Domicilio', '${_t('calle')} ${_t('numeroExterior')}, ${_t('colonia')}, ${_t('municipio')}, ${_pais == 'MX' ? _estado ?? '' : _t('estadoTexto')}, CP ${_t('codigoPostal')}'),
-      fila('Empleo', '${_t('ocupacion')} en ${_t('empresa')}'),
+      fila('Empleo', '${_puesto ?? ''} en ${_t('empresa')} · ${cat.sector(_sector)?.nombre ?? ''}'),
       fila('Ingreso', '${dinero(double.tryParse(c['ingresoMensual']!.text))} (${cat.rango(_rango)?.nombre ?? ''})'),
       const SizedBox(height: 10),
       const Text('Al confirmar se abrirá una cuenta bancaria ACTIVA con número único y un usuario de acceso con tu correo.',

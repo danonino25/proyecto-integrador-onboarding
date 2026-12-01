@@ -7,10 +7,10 @@ import { validarAcceso, validarDatos, validarIdentidad } from '../../validacione
 const PASOS = [
   { id: 'personales', titulo: 'Datos personales', campos: ['nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'fechaNacimiento', 'sexo', 'estadoCivil', 'nacionalidad', 'entidadNacimiento'] },
   { id: 'identidad', titulo: 'CURP y RFC', campos: ['curp', 'rfc'] },
-  { id: 'contacto', titulo: 'Contacto', campos: ['correo', 'telefonoMovil', 'telefonoAlterno'] },
+  { id: 'contacto', titulo: 'Contacto', campos: ['correo', 'telefonoMovil', 'telefonoAlterno', 'idVerificacionCorreo'] },
   { id: 'domicilio', titulo: 'Domicilio', prefijo: 'domicilio.' },
-  { id: 'laboral', titulo: 'Información laboral', campos: ['ocupacion', 'empresa', 'rangoIngreso', 'ingresoMensual'] },
-  { id: 'acceso', titulo: 'Acceso y seguridad', campos: ['password', 'confirmarPassword', 'pin', 'aceptaTerminos'] },
+  { id: 'laboral', titulo: 'Información laboral', campos: ['sectorLaboral', 'ocupacion', 'empresa', 'rangoIngreso', 'ingresoMensual'] },
+  { id: 'acceso', titulo: 'Acceso y seguridad', campos: ['password', 'confirmarPassword', 'pin', 'aceptaTerminos', 'aceptaPrivacidad'] },
   { id: 'revision', titulo: 'Revisión' },
 ]
 
@@ -44,8 +44,17 @@ export default function RegistroCliente({ modo = 'publico', onRegistrado, onCanc
     setErrores((e) => ({ ...e, [`domicilio.${campo}`]: undefined }))
   }
 
-  const erroresDelPaso = (i) => {
+  // Todos los errores del formulario, incluida la verificación del correo con el código.
+  const validarTodo = () => {
     const todos = { ...validarDatos(datos, catalogos), ...validarIdentidad(datos), ...validarAcceso(datos) }
+    if (!todos.correo && !(datos.idVerificacionCorreo && datos.correoVerificado === datos.correo)) {
+      todos.correo = 'Verifica tu correo con el código que te enviamos antes de continuar'
+    }
+    return todos
+  }
+
+  const erroresDelPaso = (i) => {
+    const todos = validarTodo()
     const p = PASOS[i]
     return Object.fromEntries(Object.entries(todos).filter(([k]) => (p.prefijo && k.startsWith(p.prefijo)) || p.campos?.includes(k)))
   }
@@ -59,7 +68,7 @@ export default function RegistroCliente({ modo = 'publico', onRegistrado, onCanc
 
   const enviar = async () => {
     // Revalida todo antes de enviar y salta al primer paso con errores.
-    const todos = { ...validarDatos(datos, catalogos), ...validarIdentidad(datos), ...validarAcceso(datos) }
+    const todos = validarTodo()
     if (Object.keys(todos).length) {
       setErrores(todos)
       setPaso(pasoDeCampo(Object.keys(todos)[0]))
@@ -75,6 +84,8 @@ export default function RegistroCliente({ modo = 'publico', onRegistrado, onCanc
       if (err.datos && typeof err.datos === 'object' && !Array.isArray(err.datos)) {
         setErrores(err.datos)
         setPaso(pasoDeCampo(Object.keys(err.datos)[0]))
+        // Si el servidor rechaza el comprobante del correo (venció o ya se usó), se pide verificar de nuevo.
+        if (err.datos.correo) setDatos((d) => ({ ...d, idVerificacionCorreo: '', correoVerificado: '' }))
       }
       setErrorGeneral(err.message)
     } finally {
@@ -122,7 +133,7 @@ export default function RegistroCliente({ modo = 'publico', onRegistrado, onCanc
 
       {p.id === 'personales' && <DatosPersonales {...props} />}
       {p.id === 'identidad' && <Identidad {...props} />}
-      {p.id === 'contacto' && <Contacto {...props} />}
+      {p.id === 'contacto' && <Contacto {...props} verificarCorreo />}
       {p.id === 'domicilio' && <Domicilio {...props} />}
       {p.id === 'laboral' && <Laboral {...props} />}
       {p.id === 'acceso' && <Acceso {...props} />}
@@ -134,9 +145,9 @@ export default function RegistroCliente({ modo = 'publico', onRegistrado, onCanc
             <dt>Sexo / Estado civil</dt><dd>{nombreCat(catalogos.sexos, datos.sexo)} · {nombreCat(catalogos.estadosCiviles, datos.estadoCivil)}</dd>
             <dt>Nacionalidad</dt><dd>{nombrePais(datos.nacionalidad)}</dd>
             <dt>CURP / RFC</dt><dd className="mono">{datos.curp} · {datos.rfc}</dd>
-            <dt>Contacto</dt><dd>{datos.correo} · {datos.telefonoMovil}{datos.telefonoAlterno ? ` · ${datos.telefonoAlterno}` : ''}</dd>
+            <dt>Contacto</dt><dd>{datos.correo} ✓ · {datos.telefonoMovil}{datos.telefonoAlterno ? ` · ${datos.telefonoAlterno}` : ''}</dd>
             <dt>Domicilio</dt><dd>{datos.domicilio.calle} {datos.domicilio.numeroExterior}{datos.domicilio.numeroInterior ? ` int. ${datos.domicilio.numeroInterior}` : ''}, {datos.domicilio.colonia}, {datos.domicilio.municipio}, {datos.domicilio.estado}, CP {datos.domicilio.codigoPostal}, {nombrePais(datos.domicilio.pais)}</dd>
-            <dt>Empleo</dt><dd>{datos.ocupacion} en {datos.empresa}</dd>
+            <dt>Empleo</dt><dd>{datos.ocupacion} en {datos.empresa} · {nombreCat(catalogos.sectoresLaborales, datos.sectorLaboral)}</dd>
             <dt>Ingreso</dt><dd>{dinero(datos.ingresoMensual)} ({nombreCat(catalogos.rangosIngreso, datos.rangoIngreso)})</dd>
           </dl>
           <p className="sutil">Al confirmar se creará automáticamente una cuenta bancaria ACTIVA con número único y un usuario de acceso con tu correo.</p>

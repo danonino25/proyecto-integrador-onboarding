@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, onSesionCerrada, token } from './api.js'
+import { api, correosRecientes, onSesionCerrada, token } from './api.js'
 import Login from './components/Login.jsx'
 import Verificar2fa from './components/Verificar2fa.jsx'
 import Header from './components/Header.jsx'
@@ -50,6 +50,7 @@ export default function App() {
 
   const alIniciar = (login) => {
     token.set(login.token)
+    correosRecientes.agregar(login.perfil?.email) // solo el correo, nunca la contraseña
     setPerfil(login.perfil)
     setAvisoCierre('')
     setVista('inicio')

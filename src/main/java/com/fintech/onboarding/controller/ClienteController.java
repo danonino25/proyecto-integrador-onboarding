@@ -4,6 +4,7 @@ import com.fintech.onboarding.config.UsuarioAutenticado;
 import com.fintech.onboarding.model.request.*;
 import com.fintech.onboarding.model.response.*;
 import com.fintech.onboarding.service.ClienteService;
+import com.fintech.onboarding.service.VerificacionCorreoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,9 +28,26 @@ import java.util.List;
 public class ClienteController {
 
     private final ClienteService clienteService;
+    private final VerificacionCorreoService verificacionCorreo;
 
-    public ClienteController(ClienteService clienteService) {
+    public ClienteController(ClienteService clienteService, VerificacionCorreoService verificacionCorreo) {
         this.clienteService = clienteService;
+        this.verificacionCorreo = verificacionCorreo;
+    }
+
+    /** Paso previo al registro (público): valida el correo y le envía un código de 6 dígitos. */
+    @PostMapping("/verificar-correo")
+    public ResponseEntity<GenericResponse<CorreoVerificacionResponse>> verificarCorreo(@Valid @RequestBody CorreoVerificacionRequest request) {
+        CorreoVerificacionResponse r = verificacionCorreo.enviarCodigo(request);
+        return ResponseEntity.ok(new GenericResponse<>(0, r.enviadoPorCorreo()
+                ? "Te enviamos un código de 6 dígitos a " + r.destino()
+                : "Código generado (servicio de correo no configurado: revisa la consola del servidor)", r));
+    }
+
+    /** Confirma el código; devuelve el comprobante que se manda en el registro (idVerificacionCorreo). */
+    @PostMapping("/confirmar-correo")
+    public ResponseEntity<GenericResponse<CorreoVerificacionResponse>> confirmarCorreo(@Valid @RequestBody CorreoConfirmacionRequest request) {
+        return ResponseEntity.ok(new GenericResponse<>(0, "Correo verificado", verificacionCorreo.confirmar(request)));
     }
 
     @PostMapping

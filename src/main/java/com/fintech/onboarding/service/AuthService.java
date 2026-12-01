@@ -2,6 +2,7 @@ package com.fintech.onboarding.service;
 
 import com.fintech.onboarding.config.JwtService;
 import com.fintech.onboarding.config.UsuarioAutenticado;
+import com.fintech.onboarding.exception.CorreoNoEnviadoException;
 import com.fintech.onboarding.exception.CredencialesInvalidasException;
 import com.fintech.onboarding.exception.NegocioException;
 import com.fintech.onboarding.exception.NoAutorizadoException;
@@ -146,9 +147,16 @@ public class AuthService {
         desafio.setFechaExpiracion(LocalDateTime.now().plusMinutes(minutosOtp));
         desafioOtpRepository.save(desafio);
 
-        log.info("[2FA] Código OTP para {} ({}): {}  -> vence en {} min", usuario.getCorreo(), plataforma, codigo, minutosOtp);
+        if (!notificaciones.correoActivo()) {
+            // Solo en desarrollo local sin proveedor de correo: el código queda en la consola del backend.
+            log.info("[2FA] Código OTP para {} ({}): {}  -> vence en {} min", usuario.getCorreo(), plataforma, codigo, minutosOtp);
+        }
         String nombre = usuario.getCliente() != null ? usuario.getCliente().getNombre() : "Ejecutivo";
         boolean enviado = notificaciones.enviarCodigoVerificacion(usuario.getCorreo(), nombre, codigo, minutosOtp);
+        if (!enviado && notificaciones.correoActivo()) {
+            // Con servicio de correo configurado, un envío fallido no debe dejar al usuario esperando un código que no llegará.
+            throw new CorreoNoEnviadoException("No pudimos enviarte el código de verificación por correo. Intenta de nuevo en unos minutos.");
+        }
 
         return DesafioOtpResponse.builder()
                 .requiere2fa(true)

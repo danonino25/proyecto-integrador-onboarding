@@ -37,6 +37,19 @@ public class NotificacionService {
         return email.enviar(correo, nombre, "Tu código de verificación PagoFácil: " + codigo, html);
     }
 
+    /** Código para comprobar que el correo del registro es real. Síncrono: el registro depende de que llegue. */
+    public boolean enviarCodigoRegistro(String correo, String nombre, String codigo, long minutos) {
+        String saludo = nombre == null ? "Hola," : "Hola <strong>" + e(nombre) + "</strong>,";
+        String html = plantilla("Confirma tu correo electrónico",
+                "<p>" + saludo + "</p>"
+                + "<p>Estás creando tu cuenta en PagoFácil. Escribe este código en el formulario de registro para confirmar que este correo es tuyo:</p>"
+                + "<div style=\"font-size:34px;font-weight:800;letter-spacing:10px;text-align:center;color:#1d3a39;"
+                + "background:#d5f2ee;border-radius:16px;padding:18px 0;margin:18px 0\">" + e(codigo) + "</div>"
+                + "<p>Vence en <strong>" + minutos + " minutos</strong> y solo puede usarse una vez.</p>"
+                + "<p style=\"color:#8a3b3b\">Si tú no estás creando una cuenta, ignora este correo: nadie podrá registrarse con tu dirección sin este código.</p>");
+        return email.enviar(correo, nombre, "Tu código para confirmar tu correo en PagoFácil: " + codigo, html);
+    }
+
     @Async
     public void enviarBienvenida(String correo, String nombre, String numeroCuenta, BigDecimal saldoInicial) {
         String html = plantilla("¡Bienvenido a PagoFácil!",

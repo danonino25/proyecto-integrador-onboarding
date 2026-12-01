@@ -31,6 +31,7 @@ class Catalogos {
   final List<ItemCatalogo> estados;
   final List<ItemCatalogo> entidadesNacimiento;
   final List<RangoIngreso> rangosIngreso;
+  final List<SectorLaboral> sectoresLaborales;
   final List<Pais> paises;
 
   Catalogos({
@@ -39,6 +40,7 @@ class Catalogos {
     required this.estados,
     required this.entidadesNacimiento,
     required this.rangosIngreso,
+    required this.sectoresLaborales,
     required this.paises,
   });
 
@@ -50,9 +52,11 @@ class Catalogos {
     estados: _items(g['estados']),
     entidadesNacimiento: _items(g['entidadesNacimiento']),
     rangosIngreso: ((g['rangosIngreso'] as List?) ?? []).map((e) => RangoIngreso.fromJson(e)).toList(),
+    sectoresLaborales: ((g['sectoresLaborales'] as List?) ?? []).map((e) => SectorLaboral.fromJson(e)).toList(),
     paises: paises.map((e) => Pais.fromJson(e)).toList(),
   );
 
+  SectorLaboral? sector(String? clave) => sectoresLaborales.where((s) => s.clave == clave).firstOrNull;
   RangoIngreso? rango(String? clave) => rangosIngreso.where((r) => r.clave == clave).firstOrNull;
   String nombrePais(String? c) => paises.where((p) => p.clave == c).firstOrNull?.nombre ?? (c ?? '');
 }
@@ -67,4 +71,34 @@ class InfoCodigoPostal {
       municipio = j['municipio'] ?? '',
       colonias = ((j['colonias'] as List?) ?? []).map((e) => e.toString()).toList(),
       fuente = j['fuente'] ?? '';
+}
+
+/// Sector económico con sus puestos de trabajo (catálogo del backend, basado en SINCO/INEGI).
+class SectorLaboral {
+  final String clave;
+  final String nombre;
+  final List<String> puestos;
+  SectorLaboral.fromJson(Map<String, dynamic> j)
+    : clave = j['clave'],
+      nombre = j['nombre'],
+      puestos = ((j['puestos'] as List?) ?? []).map((e) => e.toString()).toList();
+}
+
+/// Términos y condiciones o aviso de privacidad (texto completo que el cliente lee y acepta).
+class DocumentoLegal {
+  final String id;
+  final String titulo;
+  final String version;
+  final String vigencia;
+  final String resumen;
+  final List<(String, List<String>)> secciones;
+  DocumentoLegal.fromJson(Map<String, dynamic> j)
+    : id = j['id'],
+      titulo = j['titulo'],
+      version = j['version'],
+      vigencia = j['vigencia'],
+      resumen = j['resumen'] ?? '',
+      secciones = ((j['secciones'] as List?) ?? [])
+          .map((s) => (s['titulo'].toString(), ((s['parrafos'] as List?) ?? []).map((p) => p.toString()).toList()))
+          .toList();
 }

@@ -53,7 +53,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(RUTAS_PUBLICAS).permitAll()
                 // Registro de clientes: público (crea cliente, cuenta y usuario)
-                .requestMatchers(HttpMethod.POST, "/api/clientes").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/clientes", "/api/clientes/verificar-correo", "/api/clientes/confirmar-correo").permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex.authenticationEntryPoint(entryPointJson()))
