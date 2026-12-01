@@ -59,6 +59,9 @@ export default function Header({ perfil, vista, onVista, onSalir }) {
             {menu && (
               <div className="menu-panel vidrio" role="menu">
                 <span className="sutil">Sesión activa en la Web</span>
+                <button role="menuitem" onClick={() => { setMenu(false); onVista('perfil') }}>
+                  <span style={{ display: 'inline-flex', gap: '.5rem', alignItems: 'center' }}><Icono nombre="persona" tam={18} /> Mi perfil</span>
+                </button>
                 {cuenta && <span className="sutil">Cuenta ****{cuenta.numeroCuenta.slice(-4)}</span>}
                 <button role="menuitem" onClick={() => { setMenu(false); onSalir() }}>
                   <span style={{ display: 'inline-flex', gap: '.5rem', alignItems: 'center' }}><Icono nombre="salir" tam={18} /> Cerrar sesión</span>

@@ -17,10 +17,14 @@ class ApiClient {
   /// Se invoca cuando el backend responde 401 con un token: la sesión fue cerrada o expiró.
   void Function(String mensaje)? alCerrarseSesion;
 
-  Future<Map<String, dynamic>> post(
-    String ruta, [
-    Map<String, dynamic> cuerpo = const {},
-  ]) async {
+  Future<Map<String, dynamic>> post(String ruta, [Map<String, dynamic> cuerpo = const {}]) =>
+      llamar('POST', ruta, cuerpo);
+
+  Future<Map<String, dynamic>> get(String ruta) => llamar('GET', ruta);
+
+  Future<Map<String, dynamic>> put(String ruta, Map<String, dynamic> cuerpo) => llamar('PUT', ruta, cuerpo);
+
+  Future<Map<String, dynamic>> llamar(String metodo, String ruta, [Map<String, dynamic>? cuerpo]) async {
     final headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -30,13 +34,15 @@ class ApiClient {
 
     http.Response res;
     try {
-      res = await http
-          .post(
-            Uri.parse('${ApiConfig.baseUrl}$ruta'),
-            headers: headers,
-            body: jsonEncode(cuerpo),
-          )
-          .timeout(ApiConfig.timeout);
+      final uri = Uri.parse('${ApiConfig.baseUrl}$ruta');
+      final cuerpoJson = jsonEncode(cuerpo ?? const {});
+      final peticion = switch (metodo) {
+        'GET' => http.get(uri, headers: headers),
+        'PUT' => http.put(uri, headers: headers, body: cuerpoJson),
+        'DELETE' => http.delete(uri, headers: headers, body: cuerpoJson),
+        _ => http.post(uri, headers: headers, body: cuerpoJson),
+      };
+      res = await peticion.timeout(ApiConfig.timeout);
     } on TimeoutException {
       throw const ApiException(
         status: 0,

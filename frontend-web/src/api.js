@@ -24,7 +24,9 @@ export const token = {
   clear: () => sessionStorage.removeItem(CLAVE_TOKEN),
 }
 
-export async function post(ruta, cuerpo = {}) {
+export const post = (ruta, cuerpo = {}) => llamar('POST', ruta, cuerpo)
+
+export async function llamar(metodo, ruta, cuerpo) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
   const headers = { 'Content-Type': 'application/json' }
@@ -33,7 +35,7 @@ export async function post(ruta, cuerpo = {}) {
 
   let res
   try {
-    res = await fetch(API_URL + ruta, { method: 'POST', headers, body: JSON.stringify(cuerpo), signal: ctrl.signal })
+    res = await fetch(API_URL + ruta, { method: metodo, headers, body: metodo === 'GET' ? undefined : JSON.stringify(cuerpo ?? {}), signal: ctrl.signal })
   } catch {
     throw new ApiError({ status: 0, codigo: -1, red: true,
       mensaje: 'No fue posible comunicarse con el servidor. Revisa tu conexión e inténtalo de nuevo.' })
@@ -58,7 +60,6 @@ export async function post(ruta, cuerpo = {}) {
 export const api = {
   login: (usuario, password, forzarCierre = false) =>
     post('/api/auth/login', { usuario, password, plataforma: 'WEB', forzarCierre }),
-  registrar: (datos) => post('/api/usuarios/crear', datos),
   forzarCierre: (usuario, password) =>
     post('/api/auth/forzar-cierre-sesion', { usuario, password, plataforma: 'WEB' }),
   verificar2fa: (idDesafio, codigo) => post('/api/auth/verificar-2fa', { idDesafio, codigo }),
@@ -67,6 +68,27 @@ export const api = {
   catalogo: (filtros = {}) => post('/api/productos/catalogo', filtros),
   sendTx: (datos) => post('/api/pagos/sendTx', datos),
   historial: (pagina = 0, tamanoPagina = 10) => post('/api/pagos/historial', { pagina, tamanoPagina }),
+
+  // Catálogos (públicos)
+  catalogos: () => llamar('GET', '/api/catalogos'),
+  paises: () => llamar('GET', '/api/catalogos/paises'),
+  codigoPostal: (codigoPostal) => post('/api/catalogos/codigo-postal', { codigoPostal }),
+  calcularCurp: (datos) => post('/api/catalogos/curp', datos),
+
+  // Clientes
+  registrarCliente: (datos) => post('/api/clientes', datos),
+  clientes: () => llamar('GET', '/api/clientes'),
+  buscarClientes: (filtros) => post('/api/clientes/buscar', filtros),
+  consultarCliente: (criterio) => post('/api/clientes/consultar', criterio),
+  actualizarCliente: (datos) => llamar('PUT', '/api/clientes', datos),
+  bajaCliente: (id, motivo) => llamar('DELETE', '/api/clientes', { id, motivo }),
+
+  // Cuentas y usuarios
+  consultarCuenta: (numeroCuenta) => post('/api/cuentas/consultar', { numeroCuenta }),
+  saldo: (numeroCuenta) => post('/api/cuentas/saldo', { numeroCuenta }),
+  cuentasActivas: () => llamar('GET', '/api/cuentas/activas'),
+  consultarUsuario: (id) => post('/api/usuarios/consultar', { id }),
+  cambiarPassword: (datos) => llamar('PUT', '/api/usuarios/password', datos),
 }
 
 export const imagen = (url) => (!url ? null : url.startsWith('http') ? url : API_URL + url)

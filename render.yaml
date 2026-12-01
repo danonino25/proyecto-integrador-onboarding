@@ -22,6 +22,14 @@ services:
         sync: false
       - key: CORS_ORIGINS        # https://pagofacil-web.onrender.com
         sync: false
+      - key: URL_WEB             # https://pagofacil-web.onrender.com (enlace en los correos)
+        sync: false
+      - key: BREVO_API_KEY       # API key de Brevo para enviar correos (opcional)
+        sync: false
+      - key: MAIL_FROM           # remitente verificado en Brevo
+        sync: false
+      - key: SALDO_INICIAL
+        value: "1000.00"
 
   - type: web
     name: pagofacil-web

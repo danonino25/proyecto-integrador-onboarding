@@ -202,3 +202,25 @@ Después apunta la Web (`VITE_API_URL=https://localhost:8443`) y la App (`--dart
 
 ---
 
+
+## 9. Onboarding de clientes personas físicas
+
+| Especificación | Endpoint real (datos en el cuerpo, sin @PathVariable) |
+|---|---|
+| POST /clientes | `POST /api/clientes` (público: registro con cuenta ACTIVA y usuario BCrypt) |
+| GET /clientes | `GET /api/clientes`, `GET /api/clientes/activos`, `POST /api/clientes/buscar` (texto, activo, rango de fechas, paginación) |
+| GET /clientes/{id} | `POST /api/clientes/consultar` `{id}` o `{curp}` / `{rfc}` / `{correo}` / `{numeroCuenta}` |
+| PUT /clientes/{id} | `PUT /api/clientes` (CURP, RFC y número de cuenta no se modifican; usa `version`) |
+| DELETE /clientes/{id} | `DELETE /api/clientes` `{id, motivo}` (baja lógica: cuentas INACTIVA, usuario inactivo, sesiones cerradas) |
+| GET /cuentas/{n} | `POST /api/cuentas/consultar`, `POST /api/cuentas/saldo`, `GET /api/cuentas/activas` |
+| GET /usuarios/{id} | `POST /api/usuarios/consultar` |
+| PUT /usuarios/{id}/password | `PUT /api/usuarios/password` |
+| Catálogos | `GET /api/catalogos`, `GET /api/catalogos/paises`, `POST /api/catalogos/codigo-postal`, `POST /api/catalogos/curp` |
+
+**Códigos de error (`GenericResponse.codigo`):** 1 validación (400) · 8 duplicado CURP/RFC/correo (409) · 9 acceso denegado (403) · 10 credenciales (401) · 11 usuario inactivo (403). Bloqueo de 15 min tras 5 intentos fallidos.
+
+**Datos de prueba (contraseña `Demo1234!`):** juan.perez, ana.lopez (clientes activos), carlos.ruiz (inactivo) y `ejecutivo@pagofacil.mx` (rol EJECUTIVO: panel de clientes en la Web).
+
+**Correos (Render):** `BREVO_API_KEY`, `MAIL_FROM`, `URL_WEB` (o SMTP con `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`). Sin ellas, los correos solo se registran en el log.
+
+**Supabase:** el esquema cambió; antes de redesplegar borra las tablas anteriores (`usuarios`, `cuentas`, etc.) para que Hibernate las cree de nuevo y se cargue `import.sql`.

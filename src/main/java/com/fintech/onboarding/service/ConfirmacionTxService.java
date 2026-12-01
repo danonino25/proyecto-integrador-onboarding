@@ -72,12 +72,20 @@ public class ConfirmacionTxService {
     }
 
     private void aplicar(Transaccion t, String codigo, String texto, String idTx, String autorizacion) {
+        Cuenta cuenta = t.getCuenta();
+        // El saldo nunca puede quedar negativo (regla de negocio + CHECK en BD): si ya no alcanza o la cuenta
+        // se desactivó mientras estaba pendiente, la compra se rechaza sin cargo.
+        if (!cuenta.estaActiva() || cuenta.getSaldo().compareTo(t.getTotalCargado()) < 0) {
+            t.setEstado(EstadoTransaccion.RECHAZADA);
+            t.setCodigoRespuesta("02");
+            t.setMensajeRespuesta(cuenta.estaActiva() ? "Saldo insuficiente al confirmar la operación" : "La cuenta se desactivó antes de confirmar la operación");
+            return;
+        }
         t.setEstado(EstadoTransaccion.EXITOSA);
         t.setCodigoRespuesta(codigo);
         t.setMensajeRespuesta(texto);
         t.setIdTxGestopago(idTx);
         t.setNumeroAutorizacion(autorizacion);
-        Cuenta cuenta = t.getCuenta();
         cuenta.setSaldo(cuenta.getSaldo().subtract(t.getTotalCargado()));
     }
 }

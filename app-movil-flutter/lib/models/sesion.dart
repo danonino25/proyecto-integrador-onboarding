@@ -44,6 +44,8 @@ class Cuenta {
 
 class Perfil {
   final int idUsuario;
+  final int? idCliente;
+  final String rol;
   final String nombre;
   final String email;
   final String plataforma;
@@ -52,6 +54,8 @@ class Perfil {
 
   Perfil.fromJson(Map<String, dynamic> j)
     : idUsuario = (j['idUsuario'] as num).toInt(),
+      idCliente = (j['idCliente'] as num?)?.toInt(),
+      rol = j['rol'] ?? 'CLIENTE',
       nombre = j['nombre'] ?? '',
       email = j['email'] ?? '',
       plataforma = j['plataforma'] ?? 'MOVIL',

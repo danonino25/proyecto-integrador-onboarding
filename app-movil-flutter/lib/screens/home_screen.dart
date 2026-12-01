@@ -5,6 +5,7 @@ import '../widgets/vidrio.dart';
 import 'catalogo_screen.dart';
 import 'historial_screen.dart';
 import 'inicio_screen.dart';
+import 'perfil_screen.dart';
 
 /// Estructura principal: encabezado con avatar + contenido + barra inferior de vidrio
 /// con el botón central elevado (Catálogo · Inicio · Historial), como en el frame de referencia.
@@ -54,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final sesion = SesionController.instancia;
     final perfil = sesion.perfil!;
+    if (perfil.rol == 'EJECUTIVO') return _avisoEjecutivo(perfil.nombre);
 
     return Scaffold(
       extendBody: true,
@@ -102,11 +104,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: Colors.white.withValues(alpha: .95),
                     onSelected: (v) {
                       if (v == 'salir') _confirmarSalida();
+                      if (v == 'perfil') {
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerfilScreen()));
+                      }
                     },
                     itemBuilder: (_) => [
                       const PopupMenuItem(
                         enabled: false,
                         child: Text('Sesión activa en la app móvil'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'perfil',
+                        child: ListTile(
+                          leading: Icon(Icons.badge_outlined),
+                          title: Text('Mi perfil'),
+                        ),
                       ),
                       const PopupMenuItem(
                         value: 'salir',
@@ -149,6 +161,42 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: _BarraInferior(indice: _indice, onCambiar: _cambiar),
     );
   }
+}
+
+extension on _HomeScreenState {
+  /// El rol EJECUTIVO administra clientes desde el panel Web; la app es para clientes.
+  Widget _avisoEjecutivo(String nombre) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Vidrio(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const IconoCuadro(Icons.admin_panel_settings_outlined),
+                const SizedBox(height: 14),
+                Text('Hola, $nombre', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                const Text(
+                  'Tu cuenta es de ejecutivo. La administración de clientes (alta, consultas, actualización y baja) '
+                  'está disponible en el panel Web.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Paleta.sutil),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: _confirmarSalida,
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Cerrar sesión'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _BarraInferior extends StatelessWidget {

@@ -1,49 +1,75 @@
 package com.fintech.onboarding.model.entity;
 
+import com.fintech.onboarding.model.enums.EstatusCuenta;
 import jakarta.persistence.*;
-import java.math.BigDecimal;
+import lombok.Getter;
+import lombok.Setter;
+import org.hibernate.annotations.Check;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/** Cuenta bancaria del cliente (Cliente 1 — N Cuenta). El saldo nunca puede ser negativo. */
+@Getter
+@Setter
 @Entity
-@Table(name = "cuentas")
+@Table(name = "cuentas",
+        uniqueConstraints = @UniqueConstraint(name = "uq_cuentas_numero", columnNames = "numero_cuenta"),
+        indexes = {
+                @Index(name = "idx_cuentas_cliente", columnList = "cliente_id"),
+                @Index(name = "idx_cuentas_estatus", columnList = "estatus")
+        })
+@Check(name = "ck_cuentas_saldo", constraints = "saldo >= 0")
 public class Cuenta {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "numero_cuenta", nullable = false, unique = true, length = 20)
+    @Version
+    private Long version;
+
+    @Column(name = "numero_cuenta", nullable = false, length = 10, updatable = false)
     private String numeroCuenta;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal saldo;
 
-    @Column(nullable = false)
-    private Boolean activa;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private EstatusCuenta estatus;
 
+    /** PIN de 4 dígitos para autorizar compras desde la Web o la App. */
     @Column(nullable = false, length = 4)
     private String pin;
 
-    /** Titular de la cuenta: permite asociar compras e historial al usuario autenticado. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "usuario_id")
-    private Usuario usuario;
+    @Column(nullable = false, length = 3)
+    private String moneda = "MXN";
 
-    // Getters y Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "cliente_id", nullable = false, foreignKey = @ForeignKey(name = "fk_cuentas_cliente"))
+    private Cliente cliente;
 
-    public String getNumeroCuenta() { return numeroCuenta; }
-    public void setNumeroCuenta(String numeroCuenta) { this.numeroCuenta = numeroCuenta; }
+    @Column(name = "fecha_apertura", nullable = false, updatable = false)
+    private LocalDateTime fechaApertura;
 
-    public BigDecimal getSaldo() { return saldo; }
-    public void setSaldo(BigDecimal saldo) { this.saldo = saldo; }
+    @Column(name = "fecha_actualizacion", nullable = false)
+    private LocalDateTime fechaActualizacion;
 
-    public Boolean getActiva() { return activa; }
-    public void setActiva(Boolean activa) { this.activa = activa; }
+    @PrePersist
+    void alCrear() {
+        LocalDateTime ahora = LocalDateTime.now();
+        if (fechaApertura == null) fechaApertura = ahora;
+        fechaActualizacion = ahora;
+        if (estatus == null) estatus = EstatusCuenta.ACTIVA;
+    }
 
-    public Usuario getUsuario() { return usuario; }
-    public void setUsuario(Usuario usuario) { this.usuario = usuario; }
+    @PreUpdate
+    void alActualizar() {
+        fechaActualizacion = LocalDateTime.now();
+    }
 
-    public String getPin() { return pin; }
-    public void setPin(String pin) { this.pin = pin; }
+    public boolean estaActiva() {
+        return estatus == EstatusCuenta.ACTIVA;
+    }
 }
