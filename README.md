@@ -6,7 +6,7 @@ Una Web y una App móvil que comparten usuarios y consumen **un mismo backend RE
 > - `INTERNO` (por defecto, modo de evaluación acordado con el profesor): catálogo y compras sobre nuestra base de datos en la nube, con el mismo contrato de códigos que Gestopago (01 = exitosa, 82 = pendiente…).
 > - `GESTOPAGO`: integración real con la API de Gestopago, descrita en la sección 2.
 >
-> 📄 **Despliegue paso a paso:** [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) · 🎓 **Guía de sustentación:** [docs/SUSTENTACION.md](docs/SUSTENTACION.md)
+
 
 | Carpeta | Tecnología | Qué hace |
 |---|---|---|
