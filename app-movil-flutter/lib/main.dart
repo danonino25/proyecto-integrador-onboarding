@@ -3,12 +3,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'services/api_client.dart';
 import 'services/sesion_controller.dart';
 import 'widgets/vidrio.dart';
 
 final GlobalKey<NavigatorState> navegadorRaiz = GlobalKey<NavigatorState>();
 
-void main() => runApp(const PagoFacilApp());
+void main() {
+  ApiClient.despertarServidor(); // el backend gratuito de Render puede estar dormido
+  runApp(const PagoFacilApp());
+}
 
 class PagoFacilApp extends StatelessWidget {
   const PagoFacilApp({super.key});

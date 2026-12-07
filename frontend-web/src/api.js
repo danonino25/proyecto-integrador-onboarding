@@ -3,7 +3,14 @@
 
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
 const CLAVE_TOKEN = 'pf_token'
-const TIMEOUT_MS = 15000
+// El backend en el plan gratuito de Render se apaga tras ~15 min sin uso y tarda hasta ~1 min en despertar:
+// se espera lo suficiente para no mostrar un error falso mientras arranca.
+const TIMEOUT_MS = 90000
+
+/** Despierta el backend en cuanto se abre la página, para que el login ya lo encuentre listo. */
+export const despertarServidor = () => {
+  fetch(API_URL + '/img/datos.svg', { cache: 'no-store' }).catch(() => { /* sin conexión: el login lo informará */ })
+}
 
 export class ApiError extends Error {
   constructor({ status, codigo, mensaje, datos, red = false }) {
@@ -36,9 +43,11 @@ export async function llamar(metodo, ruta, cuerpo) {
   let res
   try {
     res = await fetch(API_URL + ruta, { method: metodo, headers, body: metodo === 'GET' ? undefined : JSON.stringify(cuerpo ?? {}), signal: ctrl.signal })
-  } catch {
+  } catch (e) {
     throw new ApiError({ status: 0, codigo: -1, red: true,
-      mensaje: 'No fue posible comunicarse con el servidor. Revisa tu conexión e inténtalo de nuevo.' })
+      mensaje: e?.name === 'AbortError'
+        ? 'El servidor tardó demasiado en responder. Puede estar iniciándose: inténtalo de nuevo en unos segundos.'
+        : 'No fue posible comunicarse con el servidor. Revisa tu conexión e inténtalo de nuevo.' })
   } finally {
     clearTimeout(timer)
   }

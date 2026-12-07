@@ -190,6 +190,12 @@ export default function CompraModal({ producto, perfil, onCerrar, onCompra }) {
             <div className={`icono-circulo icono-${est.clase}`} aria-hidden="true">{est.icono}</div>
             <h3>{est.titulo}</h3>
             <p>{resultado.mensaje}</p>
+            {resultado.datos?.codigoRespuesta && (
+              <div className="respuesta-gestopago" aria-label="Respuesta de Gestopago">
+                <span className="sutil">Respuesta de Gestopago</span>
+                <span className="mono">CODIGO <strong>{resultado.datos.codigoRespuesta}</strong> · NUM_AUTORIZACION <strong>{resultado.datos.numeroAutorizacion ?? '-1'}</strong></span>
+              </div>
+            )}
             {resultado.datos?.codigoCanje && (
               <div className="codigo-canje">
                 <span className="sutil">Tu código</span>
@@ -204,8 +210,6 @@ export default function CompraModal({ producto, perfil, onCerrar, onCompra }) {
                 <dt>Referencia</dt><dd>{resultado.datos.referencia}</dd>
                 <dt>UPC</dt><dd className="mono">{resultado.datos.upc}</dd>
                 {resultado.datos.idTxGestopago && <><dt>ID de transacción</dt><dd className="mono">{resultado.datos.idTxGestopago}</dd></>}
-                {resultado.datos.numeroAutorizacion && resultado.datos.numeroAutorizacion !== '-1' && <><dt>Autorización</dt><dd className="mono">{resultado.datos.numeroAutorizacion}</dd></>}
-                {resultado.datos.codigoRespuesta && <><dt>Código de respuesta</dt><dd className="mono">{resultado.datos.codigoRespuesta}</dd></>}
                 <dt>Saldo restante</dt><dd>{dinero(resultado.datos.saldoRestante)}</dd>
               </dl>
             )}

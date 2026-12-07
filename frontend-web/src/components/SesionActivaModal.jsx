@@ -29,7 +29,7 @@ export default function SesionActivaModal({ datos, onConfirmar, onCancelar }) {
           el {fechaHora(datos.fechaInicio)}. Solo se permite una sesión a la vez.
         </p>
         <p className="sutil">
-          Si continúas, esa sesión se cerrará cuando confirmes el código de verificación.
+          Si continúas, esa sesión se cerrará y entrarás aquí.
         </p>
         {error && <div className="alerta alerta-error">{error}</div>}
         <div className="modal-acciones">

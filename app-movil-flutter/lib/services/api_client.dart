@@ -49,7 +49,7 @@ class ApiClient {
         codigo: -1,
         errorDeRed: true,
         mensaje:
-            'El servidor tardó demasiado en responder. Inténtalo de nuevo.',
+            'El servidor tardó demasiado en responder. Puede estar iniciándose: inténtalo de nuevo en unos segundos.',
       );
     } catch (_) {
       throw ApiException(
@@ -82,6 +82,11 @@ class ApiClient {
       );
     }
     return json;
+  }
+
+  /// Despierta el backend al abrir la app para que el login ya lo encuentre listo (errores ignorados).
+  static void despertarServidor() {
+    http.get(Uri.parse('${ApiConfig.baseUrl}/img/datos.svg')).timeout(ApiConfig.timeout).catchError((_) => http.Response('', 0));
   }
 
   /// Convierte rutas relativas (/img/...) en URL absolutas del backend.

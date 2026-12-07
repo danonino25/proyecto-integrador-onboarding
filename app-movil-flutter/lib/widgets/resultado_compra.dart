@@ -49,10 +49,6 @@ class ResultadoCompraView extends StatelessWidget {
       ),
     };
     final r = resultado;
-    final autorizacion =
-        r.numeroAutorizacion != null && r.numeroAutorizacion != '-1'
-        ? r.numeroAutorizacion
-        : null;
 
     return Center(
       child: ConstrainedBox(
@@ -70,6 +66,20 @@ class ResultadoCompraView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(r.mensaje, textAlign: TextAlign.center),
+            if (r.codigoRespuesta != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: color.withValues(alpha: .08), borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: color.withValues(alpha: .35))),
+                child: Column(children: [
+                  const Text('Respuesta de Gestopago', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 2),
+                  Text('CODIGO ${r.codigoRespuesta} · NUM_AUTORIZACION ${r.numeroAutorizacion ?? '-1'}',
+                      textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ],
             const SizedBox(height: 6),
             const Text('Te enviamos a tu correo el ticket de este intento con la respuesta de Gestopago.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
@@ -116,10 +126,6 @@ class ResultadoCompraView extends StatelessWidget {
                       _fila('UPC', r.upc),
                       if (r.idTxGestopago != null)
                         _fila('ID de transacción', r.idTxGestopago),
-                      if (autorizacion != null)
-                        _fila('Autorización', autorizacion),
-                      if (r.codigoRespuesta != null)
-                        _fila('Código de respuesta', r.codigoRespuesta),
                       _fila('Saldo restante', dinero(r.saldoRestante)),
                     ],
                   ),
