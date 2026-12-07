@@ -17,7 +17,8 @@ class ApiConfig {
     return 'http://localhost:8080';
   }
 
-  static const Duration timeout = Duration(seconds: 15);
+  /// El backend en el plan gratuito de Render se apaga tras ~15 min sin uso y tarda hasta ~1 min en despertar.
+  static const Duration timeout = Duration(seconds: 90);
 
   /// Cada cuánto se verifica que la sesión siga activa (sesión única Web/Móvil).
   static const Duration intervaloSesion = Duration(seconds: 10);

@@ -150,13 +150,14 @@ public class NotificacionService {
                 .append(fila("Folio (UPC)", "<span style=\"font-family:monospace\">" + e(t.upc()) + "</span>"))
                 .append(fila("Hora local enviada", "<span style=\"font-family:monospace\">" + e(t.horaLocal()) + "</span>"));
         if (t.idTxGestopago() != null) filas.append(fila("ID transacción Gestopago", e(t.idTxGestopago())));
-        if (t.numeroAutorizacion() != null && !"-1".equals(t.numeroAutorizacion())) filas.append(fila("Autorización", e(t.numeroAutorizacion())));
+
         if (t.codigoCanje() != null) filas.append(fila("Código / PIN", e(t.codigoCanje())));
 
         String respuesta = "<div style=\"margin-top:16px;border-left:4px solid " + color + ";background:#f6faf9;padding:12px 14px;border-radius:8px\">"
                 + "<div style=\"font-size:12px;color:#5c7c7a;text-transform:uppercase;letter-spacing:.5px\">Respuesta de Gestopago</div>"
-                + "<div style=\"margin-top:4px\"><strong>Código:</strong> " + e(t.codigoRespuesta() == null ? "sin código (sin respuesta del servicio)" : t.codigoRespuesta()) + "</div>"
-                + "<div><strong>Mensaje:</strong> " + e(t.mensaje()) + "</div></div>";
+                + "<div style=\"margin-top:4px;font-family:monospace\"><strong>CODIGO:</strong> " + e(t.codigoRespuesta() == null ? "-1" : t.codigoRespuesta())
+                + " &nbsp;·&nbsp; <strong>NUM_AUTORIZACION:</strong> " + e(t.numeroAutorizacion() == null ? "-1" : t.numeroAutorizacion()) + "</div>"
+                + "<div><strong>TEXTO:</strong> " + e(t.mensaje()) + "</div></div>";
         String extra = t.instrucciones() == null || t.instrucciones().isBlank() ? ""
                 : "<p style=\"margin-top:14px\"><strong>Instrucciones:</strong> " + e(t.instrucciones()) + "</p>";
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, correosRecientes } from '../api.js'
 import SesionActivaModal from './SesionActivaModal.jsx'
 import Icono from './Icono.jsx'
@@ -12,6 +12,13 @@ export default function Login({ aviso, onDesafio }) {
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
   const [cargando, setCargando] = useState(false)
+  // Si el servidor tarda (está despertando en Render), se avisa en lugar de parecer congelado.
+  const [lento, setLento] = useState(false)
+  useEffect(() => {
+    if (!cargando) { setLento(false); return }
+    const id = setTimeout(() => setLento(true), 4000)
+    return () => clearTimeout(id)
+  }, [cargando])
   const [sesionActiva, setSesionActiva] = useState(null)
   const [recientes, setRecientes] = useState(() => correosRecientes.lista())
   // El campo de contraseña arranca en solo lectura para que el navegador no lo rellene solo al abrir la página.
@@ -101,8 +108,9 @@ export default function Login({ aviso, onDesafio }) {
             </label>
             {error && <div className="alerta alerta-error" role="alert">{error}</div>}
             <button className="btn btn-primario" disabled={cargando || !usuario || !password}>
-              {cargando ? 'Validando…' : 'Continuar'}
+              {cargando ? (lento ? 'Despertando el servidor…' : 'Validando…') : 'Continuar'}
             </button>
+            {lento && <p className="sutil" role="status" style={{ textAlign: 'center' }}>El servidor gratuito se estaba apagando por inactividad; puede tardar hasta un minuto la primera vez.</p>}
           </form>
         ) : (
           <>

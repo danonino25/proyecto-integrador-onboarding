@@ -354,3 +354,6 @@ textarea { font: inherit; padding: .7rem 1rem; border-radius: var(--radio-chico)
 .correo-chip { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--borde); background: rgba(255, 255, 255, .7); border-radius: 999px; padding: .25rem .4rem .25rem .8rem; font-size: .85rem; }
 .correo-chip button { background: none; border: 0; cursor: pointer; color: inherit; font: inherit; padding: .1rem .3rem; border-radius: 999px; }
 .correo-chip button:hover { background: rgba(69, 189, 181, .15); }
+
+/* Respuesta cruda de Gestopago en el resultado de la compra */
+.respuesta-gestopago { display: flex; flex-direction: column; gap: .15rem; align-items: center; margin: .2rem auto .8rem; padding: .6rem 1rem; border-radius: 14px; background: rgba(255,255,255,.7); border: 1px solid var(--borde); }

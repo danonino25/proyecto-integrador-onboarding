@@ -58,7 +58,7 @@ class _SesionActivaDialogState extends State<SesionActivaDialog> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Si continúas, esa sesión se cerrará cuando confirmes el código de verificación.',
+            'Si continúas, esa sesión se cerrará y entrarás aquí.',
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

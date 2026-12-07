@@ -133,14 +133,12 @@ public class PagoService {
             GestopagoXml.RespuestaTx r = gestopago.sendTx(payload(tx));
             aplicarRespuestaSendTx(tx, r);
         } catch (GestopagoSinRespuestaException e) {
-            tx.setEstado(EstadoTransaccion.PENDIENTE);
-            tx.setMensajeRespuesta("Gestopago no respondió a tiempo (" + e.getMessage() + "). Confirmaremos el resultado con confirmTx en unos minutos.");
+            // Sin respuesta de Gestopago: se registra -1 (sin autorización), igual que en sus respuestas de error.
+            sinAutorizacion(tx, EstadoTransaccion.PENDIENTE, e.getMessage());
         } catch (GestopagoNoDisponibleException e) {
-            tx.setEstado(EstadoTransaccion.ERROR_COMUNICACION);
-            tx.setMensajeRespuesta("No fue posible completar la operación con Gestopago: " + e.getMessage() + ". No se realizó ningún cargo.");
+            sinAutorizacion(tx, EstadoTransaccion.ERROR_COMUNICACION, e.getMessage());
         } catch (IllegalStateException e) { // respuesta que no se pudo interpretar
-            tx.setEstado(EstadoTransaccion.ERROR_COMUNICACION);
-            tx.setMensajeRespuesta("Gestopago respondió con un formato no válido: " + e.getMessage() + ". No se realizó ningún cargo.");
+            sinAutorizacion(tx, EstadoTransaccion.ERROR_COMUNICACION, "Respuesta de Gestopago no válida: " + e.getMessage());
         }
 
         // 7. Solo una transacción EXITOSA descuenta el saldo
@@ -154,10 +152,20 @@ public class PagoService {
         return mapearPago(tx, cuenta);
     }
 
+    /** La API de Gestopago no contestó o falló: código y autorización -1, con la causa técnica tal cual. */
+    private static void sinAutorizacion(Transaccion tx, EstadoTransaccion estado, String causa) {
+        tx.setEstado(estado);
+        tx.setCodigoRespuesta("-1");
+        tx.setNumeroAutorizacion("-1");
+        tx.setMensajeRespuesta(causa);
+    }
+
     /** Interpreta CODIGO de sendTx: 01 éxito, 82 timeout (pendiente), cualquier otro es rechazo. */
     private void aplicarRespuestaSendTx(Transaccion tx, GestopagoXml.RespuestaTx r) {
         tx.setCodigoRespuesta(r.codigo());
         tx.setMensajeRespuesta(r.texto());
+        // NUM_AUTORIZACION tal como lo regresa Gestopago (-1 cuando no autorizó la operación).
+        tx.setNumeroAutorizacion(r.numAutorizacion() == null || r.numAutorizacion().isBlank() ? "-1" : r.numAutorizacion());
         if (r.exitosa()) {
             tx.setEstado(EstadoTransaccion.EXITOSA);
             tx.setIdTxGestopago(r.idTx());
