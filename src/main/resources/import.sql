@@ -20,8 +20,9 @@ INSERT INTO usuarios (cliente_id, correo, password, rol, activo, intentos_fallid
 INSERT INTO usuarios (cliente_id, correo, password, rol, activo, intentos_fallidos, fecha_creacion, fecha_actualizacion) VALUES (3, 'carlos.ruiz@example.com', '$2a$10$pSooZHX.cXVaY0U7BHOmV.eMikIZ8G2XeZe4v/nI6kFUP8et0GXBu', 'CLIENTE', false, 0, '2026-08-20 09:05:00', '2026-11-10 12:00:00');
 INSERT INTO usuarios (cliente_id, correo, password, rol, activo, intentos_fallidos, fecha_creacion, fecha_actualizacion) VALUES (NULL, 'ejecutivo@pagofacil.mx', '$2a$10$pSooZHX.cXVaY0U7BHOmV.eMikIZ8G2XeZe4v/nI6kFUP8et0GXBu', 'EJECUTIVO', true, 0, '2026-08-01 08:00:00', '2026-08-01 08:00:00');
 
--- ===================== Catálogo de productos (procesador INTERNO, pagos.proveedor=INTERNO) =====================
--- Con pagos.proveedor=GESTOPAGO el catálogo se descarga de getProductList.do (ver CatalogoGestopagoSync).
+-- ===================== Catálogo base de productos =====================
+-- Se muestra solo si getProductList.do de Gestopago no entrega productos (ver CatalogoGestopagoSync).
+-- Aun así, cada compra se envía a la API real de Gestopago (sendTx.do).
 -- Recargas de tiempo aire (precio fijo, referencia = número telefónico)
 INSERT INTO productos (id_producto, id_servicio, categoria, servicio, nombre, descripcion, precio, monto_minimo, monto_maximo, tipo_referencia, url_imagen, fuente, activo) VALUES (1, 10, 'Recargas Telefónicas', 'Telcel $50', 'Telcel $50', 'Recarga de tiempo aire Telcel por $50 MXN', 50.00, 50.00, 50.00, 'TELEFONO', '/img/recargas.svg', 'LOCAL', true);
 INSERT INTO productos (id_producto, id_servicio, categoria, servicio, nombre, descripcion, precio, monto_minimo, monto_maximo, tipo_referencia, url_imagen, fuente, activo) VALUES (1, 11, 'Recargas Telefónicas', 'Telcel $100', 'Telcel $100', 'Recarga de tiempo aire Telcel por $100 MXN', 100.00, 100.00, 100.00, 'TELEFONO', '/img/recargas.svg', 'LOCAL', true);

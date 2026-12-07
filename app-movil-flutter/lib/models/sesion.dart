@@ -7,13 +7,19 @@ class DesafioOtp {
   final bool cerraraSesionPrevia;
   final String? otpDemo;
 
+  /// false cuando el servidor ya abrió la sesión: el correo se verificó al registrarse y no se pide código.
+  final bool requiere2fa;
+  final LoginResultado? sesion;
+
   DesafioOtp.fromJson(Map<String, dynamic> j)
-    : idDesafio = j['idDesafio'],
+    : idDesafio = j['idDesafio'] ?? '',
       destino = j['destino'] ?? '',
       expiraEnSegundos = (j['expiraEnSegundos'] as num?)?.toInt() ?? 300,
       intentosPermitidos = (j['intentosPermitidos'] as num?)?.toInt() ?? 3,
       cerraraSesionPrevia = j['cerraraSesionPrevia'] == true,
-      otpDemo = j['otpDemo'];
+      otpDemo = j['otpDemo'],
+      requiere2fa = j['requiere2fa'] != false,
+      sesion = j['sesion'] is Map ? LoginResultado.fromJson(Map<String, dynamic>.from(j['sesion'])) : null;
 }
 
 /// Datos (HTTP 409) cuando ya existe una sesión abierta en otro dispositivo.

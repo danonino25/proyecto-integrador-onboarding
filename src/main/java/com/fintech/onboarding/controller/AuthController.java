@@ -34,16 +34,18 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<GenericResponse<DesafioOtpResponse>> login(@Valid @RequestBody LoginRequest request) {
         DesafioOtpResponse desafio = authService.login(request);
-        return ResponseEntity.ok(new GenericResponse<>(0,
-                "Credenciales válidas. Ingresa el código de verificación enviado a " + desafio.getDestino(), desafio));
+        return ResponseEntity.ok(new GenericResponse<>(0, desafio.isRequiere2fa()
+                ? "Credenciales válidas. Ingresa el código de verificación enviado a " + desafio.getDestino()
+                : "Inicio de sesión exitoso", desafio));
     }
 
     /** Paso 1-bis: el usuario confirma cerrar la sesión del otro dispositivo; se genera un nuevo OTP. */
     @PostMapping("/forzar-cierre-sesion")
     public ResponseEntity<GenericResponse<DesafioOtpResponse>> forzarCierreSesion(@Valid @RequestBody ForzarCierreSesionRequest request) {
         DesafioOtpResponse desafio = authService.forzarCierreSesion(request);
-        return ResponseEntity.ok(new GenericResponse<>(0,
-                "Confirmado. La sesión anterior se cerrará al validar el código enviado a " + desafio.getDestino(), desafio));
+        return ResponseEntity.ok(new GenericResponse<>(0, desafio.isRequiere2fa()
+                ? "Confirmado. La sesión anterior se cerrará al validar el código enviado a " + desafio.getDestino()
+                : "Inicio de sesión exitoso. Se cerró la sesión que tenías abierta en otro dispositivo.", desafio));
     }
 
     /** Paso 2: valida el OTP en el servidor y emite el JWT de la nueva sesión. */

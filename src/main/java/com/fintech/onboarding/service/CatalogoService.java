@@ -1,21 +1,20 @@
 package com.fintech.onboarding.service;
 
-import com.fintech.onboarding.exception.GestopagoNoDisponibleException;
 import com.fintech.onboarding.model.entity.Producto;
 import com.fintech.onboarding.model.request.CatalogoRequest;
 import com.fintech.onboarding.model.response.CatalogoResponse;
 import com.fintech.onboarding.model.response.ProductoResponse;
 import com.fintech.onboarding.repository.ProductoRepository;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
 /**
- * Expone a la Web y a la App el catálogo desde la base de datos.
- * - pagos.proveedor=INTERNO   → productos propios (fuente LOCAL, cargados con import.sql / Supabase).
- * - pagos.proveedor=GESTOPAGO → productos sincronizados de getProductList.do (fuente GESTOPAGO).
+ * Expone a la Web y a la App el catálogo desde la base de datos:
+ * - productos sincronizados de getProductList.do (fuente GESTOPAGO) cuando Gestopago los entrega;
+ * - si no, el catálogo base de import.sql (fuente LOCAL).
+ * La compra de cualquier producto se envía siempre a la API real de Gestopago (sendTx.do).
  */
 @Service
 public class CatalogoService {
@@ -24,19 +23,19 @@ public class CatalogoService {
     private final CatalogoGestopagoSync sync;
     private final boolean usaGestopago;
 
-    public CatalogoService(ProductoRepository productoRepository, CatalogoGestopagoSync sync,
-                           @Value("${pagos.proveedor:INTERNO}") String proveedor) {
+    public CatalogoService(ProductoRepository productoRepository, CatalogoGestopagoSync sync) {
         this.productoRepository = productoRepository;
         this.sync = sync;
-        this.usaGestopago = "GESTOPAGO".equalsIgnoreCase(proveedor.trim());
+        this.usaGestopago = true; // los pagos siempre se procesan con la API real de Gestopago
     }
 
-    /** Fuente de productos vigente según el procesador configurado. */
+    /**
+     * Catálogo que se muestra: el de getProductList.do de Gestopago cuando está disponible; si Gestopago no devolvió
+     * productos, el catálogo base de la base de datos. En ambos casos la COMPRA se envía a Gestopago (sendTx.do).
+     */
     public String fuenteVigente() {
-        if (!usaGestopago) return Producto.FUENTE_LOCAL;
-        if (productoRepository.countByFuente(Producto.FUENTE_GESTOPAGO) > 0) return Producto.FUENTE_GESTOPAGO;
-        throw new GestopagoNoDisponibleException("El catálogo de Gestopago no está disponible por el momento. "
-                + Optional.ofNullable(sync.getUltimoError()).orElse("Intenta más tarde."));
+        if (usaGestopago && productoRepository.countByFuente(Producto.FUENTE_GESTOPAGO) > 0) return Producto.FUENTE_GESTOPAGO;
+        return Producto.FUENTE_LOCAL;
     }
 
     @Transactional(readOnly = true)

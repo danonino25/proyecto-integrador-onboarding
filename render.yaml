@@ -10,8 +10,19 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
-      - key: PAGOS_PROVEEDOR
-        value: INTERNO
+      # Credenciales de Gestopago (PuntoRed): todas las compras van a su API real
+      - key: GESTOPAGO_ID_DISTRIBUIDOR
+        sync: false
+      - key: GESTOPAGO_CODIGO_DISPOSITIVO
+        sync: false
+      - key: GESTOPAGO_PASSWORD
+        sync: false
+      - key: GESTOPAGO_API_KEY
+        sync: false
+      - key: GESTOPAGO_SECRET_KEY
+        sync: false
+      - key: GESTOPAGO_IV
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL        # jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require

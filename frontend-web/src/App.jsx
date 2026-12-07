@@ -67,7 +67,11 @@ export default function App() {
   }
 
   if (etapa === 'login') {
-    return <Login aviso={avisoCierre} onDesafio={(d) => { setDesafio(d); setEtapa('otp') }} />
+    // Si el servidor ya abrió la sesión (sin segundo factor) se entra directo; si pide código, se muestra la verificación.
+    return <Login aviso={avisoCierre} onDesafio={(d) => {
+      if (d.requiere2fa === false && d.sesion) { alIniciar(d.sesion); return }
+      setDesafio(d); setEtapa('otp')
+    }} />
   }
 
   if (etapa === 'otp') {

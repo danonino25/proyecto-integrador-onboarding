@@ -90,8 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _irAOtp(DesafioOtp desafio) {
     if (!mounted) return;
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => OtpScreen(desafio: desafio)));
+    continuarInicioSesion(context, desafio);
   }
 
   @override
@@ -199,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         SizedBox(width: 6),
                         Text(
-                          'Verificación en dos pasos · una sesión a la vez',
+                          'Correo verificado al registrarte · una sesión a la vez',
                           style: TextStyle(color: Paleta.sutil, fontSize: 12),
                         ),
                       ],

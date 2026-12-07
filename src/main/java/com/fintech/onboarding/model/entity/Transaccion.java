@@ -105,9 +105,9 @@ public class Transaccion {
     @Column(name = "intentos_confirmacion", nullable = false)
     private Integer intentosConfirmacion = 0;
 
-    /** Quién procesó la operación: INTERNO (motor de pagos propio sobre la BD) o GESTOPAGO. */
+    /** Quién procesó la operación: GESTOPAGO (API real). INTERNO solo aparece en operaciones antiguas. */
     @Column(nullable = false, length = 15)
-    private String procesador = "INTERNO";
+    private String procesador = "GESTOPAGO";
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)

@@ -211,6 +211,7 @@ export default function CompraModal({ producto, perfil, onCerrar, onCompra }) {
             )}
             {resultado.datos?.instrucciones && <p className="instrucciones">{resultado.datos.instrucciones}</p>}
             {MENSAJE_EXTRA[resultado.estado] && <p className="sutil">{MENSAJE_EXTRA[resultado.estado]}</p>}
+            {resultado.datos && <p className="sutil">📧 Te enviamos a tu correo el ticket de este intento con la respuesta de Gestopago.</p>}
             <div className="modal-acciones">
               {resultado.estado !== 'EXITOSA' && resultado.estado !== 'PENDIENTE' && (
                 <button className="btn btn-secundario" onClick={() => { setResultado(null); setPaso('formulario') }}>Intentar de nuevo</button>

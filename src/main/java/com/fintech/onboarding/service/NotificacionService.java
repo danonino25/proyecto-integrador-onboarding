@@ -93,6 +93,89 @@ public class NotificacionService {
         email.enviar(correo, nombre, "Tus datos en PagoFácil se actualizaron", html);
     }
 
+    // ---------------------------------------------------------------- ticket de compra
+
+    /**
+     * Datos del ticket, copiados de la transacción dentro de la transacción de BD (el envío es asíncrono y no
+     * debe tocar entidades JPA fuera de ella).
+     */
+    public record TicketCompra(String correo, String nombre, String producto, String categoria, String referencia,
+                               BigDecimal monto, BigDecimal comision, BigDecimal totalCargado, BigDecimal saldo,
+                               String numeroCuenta, String estado, String codigoRespuesta, String mensaje, String upc,
+                               String horaLocal, java.time.LocalDateTime fecha, String idTxGestopago,
+                               String numeroAutorizacion, String codigoCanje, String instrucciones,
+                               String plataforma, boolean actualizacion) {
+
+        public static TicketCompra de(com.fintech.onboarding.model.entity.Transaccion t,
+                                      com.fintech.onboarding.model.entity.Cuenta cuenta, boolean actualizacion) {
+            var cliente = cuenta.getCliente();
+            boolean exitosa = t.getEstado() == com.fintech.onboarding.model.enums.EstadoTransaccion.EXITOSA;
+            return new TicketCompra(cliente.getCorreo(), cliente.getNombre(), t.getNombreProducto(), t.getCategoria(),
+                    t.getReferencia(), t.getMonto(), t.getComision(), exitosa ? t.getTotalCargado() : BigDecimal.ZERO,
+                    cuenta.getSaldo(), cuenta.getNumeroCuenta(), t.getEstado().name(), t.getCodigoRespuesta(),
+                    t.getMensajeRespuesta(), t.getUpc(), t.getHoraLocal(), t.getFechaHora(), t.getIdTxGestopago(),
+                    t.getNumeroAutorizacion(), t.getCodigoCanje(), t.getInstrucciones(),
+                    t.getPlataforma() == null ? "" : t.getPlataforma().name(), actualizacion);
+        }
+    }
+
+    /** Ticket virtual de cada intento de compra, con el resultado y la respuesta de Gestopago. */
+    @Async
+    public void enviarTicketCompra(TicketCompra t) {
+        String titulo;
+        String color;
+        String resumen;
+        switch (t.estado()) {
+            case "EXITOSA" -> { titulo = "Compra exitosa"; color = "#1f7a4d";
+                resumen = "Gestopago aplicó tu operación y se descontó de tu saldo."; }
+            case "RECHAZADA" -> { titulo = "Compra rechazada"; color = "#a33a3a";
+                resumen = "Gestopago rechazó la operación. <strong>No se realizó ningún cargo</strong> a tu cuenta."; }
+            case "PENDIENTE" -> { titulo = "Compra en verificación"; color = "#9a6a00";
+                resumen = "Gestopago no confirmó a tiempo. La verificaremos automáticamente y te enviaremos otro ticket con el resultado final; mientras tanto no se ha descontado tu saldo."; }
+            default -> { titulo = "No se pudo completar la compra"; color = "#a33a3a";
+                resumen = "No fue posible completar la operación con Gestopago. <strong>No se realizó ningún cargo</strong> a tu cuenta."; }
+        }
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+        StringBuilder filas = new StringBuilder()
+                .append(fila("Producto", e(t.producto())))
+                .append(fila("Categoría", e(t.categoria())))
+                .append(fila("Referencia / teléfono", e(t.referencia())))
+                .append(fila("Importe", dinero(t.monto())))
+                .append(fila("Comisión", dinero(t.comision() == null ? BigDecimal.ZERO : t.comision())))
+                .append(fila("Total cargado", dinero(t.totalCargado())))
+                .append(fila("Cuenta", "•••• " + e(ultimos4(t.numeroCuenta()))))
+                .append(fila("Saldo disponible", dinero(t.saldo())))
+                .append(fila("Fecha", t.fecha() == null ? "" : t.fecha().format(f)))
+                .append(fila("Canal", "WEB".equals(t.plataforma()) ? "Web" : "App móvil"))
+                .append(fila("Folio (UPC)", "<span style=\"font-family:monospace\">" + e(t.upc()) + "</span>"))
+                .append(fila("Hora local enviada", "<span style=\"font-family:monospace\">" + e(t.horaLocal()) + "</span>"));
+        if (t.idTxGestopago() != null) filas.append(fila("ID transacción Gestopago", e(t.idTxGestopago())));
+        if (t.numeroAutorizacion() != null && !"-1".equals(t.numeroAutorizacion())) filas.append(fila("Autorización", e(t.numeroAutorizacion())));
+        if (t.codigoCanje() != null) filas.append(fila("Código / PIN", e(t.codigoCanje())));
+
+        String respuesta = "<div style=\"margin-top:16px;border-left:4px solid " + color + ";background:#f6faf9;padding:12px 14px;border-radius:8px\">"
+                + "<div style=\"font-size:12px;color:#5c7c7a;text-transform:uppercase;letter-spacing:.5px\">Respuesta de Gestopago</div>"
+                + "<div style=\"margin-top:4px\"><strong>Código:</strong> " + e(t.codigoRespuesta() == null ? "sin código (sin respuesta del servicio)" : t.codigoRespuesta()) + "</div>"
+                + "<div><strong>Mensaje:</strong> " + e(t.mensaje()) + "</div></div>";
+        String extra = t.instrucciones() == null || t.instrucciones().isBlank() ? ""
+                : "<p style=\"margin-top:14px\"><strong>Instrucciones:</strong> " + e(t.instrucciones()) + "</p>";
+
+        String html = plantilla(titulo + (t.actualizacion() ? " (actualización)" : ""),
+                "<p>Hola <strong>" + e(t.nombre()) + "</strong>,</p>"
+                + "<div style=\"display:inline-block;background:" + color + ";color:#fff;border-radius:999px;padding:4px 14px;font-weight:700\">"
+                + e(t.estado()) + "</div>"
+                + "<p>" + resumen + "</p>"
+                + "<table style=\"width:100%;background:#f3fbfa;border-radius:14px;padding:14px\">" + filas + "</table>"
+                + respuesta + extra
+                + "<p style=\"color:#5c7c7a;font-size:12px;margin-top:16px\">Conserva este ticket como comprobante del intento de pago. "
+                + "Si no reconoces esta operación, comunícate con tu ejecutivo.</p>");
+        email.enviar(t.correo(), t.nombre(), "Ticket PagoFácil: " + titulo + " · " + t.producto() + " · " + dinero(t.monto()), html);
+    }
+
+    private static String ultimos4(String s) {
+        return s == null || s.length() < 4 ? (s == null ? "" : s) : s.substring(s.length() - 4);
+    }
+
     // ---------------------------------------------------------------- plantilla
 
     private String plantilla(String titulo, String contenido) {

@@ -279,7 +279,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
         'idVerificacionCorreo': _idVerificacion,
       });
       if (!mounted) return;
-      _aviso('¡Cuenta ${r['cuenta']['numeroCuenta']} creada! Verifica tu identidad con el código.');
+      _aviso('¡Cuenta ${r['cuenta']['numeroCuenta']} creada! Bienvenido a PagoFácil.');
       await _iniciarSesion(correo, password);
     } on ApiException catch (e) {
       final errores = e.erroresPorCampo;
@@ -305,7 +305,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
     try {
       final desafio = await _auth.login(correo, password);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OtpScreen(desafio: desafio)));
+      continuarInicioSesion(context, desafio, reemplazar: true);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.sesionActivaEnOtroDispositivo) {
@@ -318,7 +318,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
           ),
         );
         if (desafio != null && mounted) {
-          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OtpScreen(desafio: desafio)));
+          continuarInicioSesion(context, desafio, reemplazar: true);
         }
       } else {
         _aviso(e.mensaje);

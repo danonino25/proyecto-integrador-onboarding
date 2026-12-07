@@ -22,4 +22,9 @@ public class DesafioOtpResponse {
     private String otpDemo;
     /** true si el código se envió por correo electrónico. */
     private boolean enviadoPorCorreo;
+    /**
+     * Sesión ya abierta cuando no se exige segundo factor (requiere2fa=false): el correo se comprobó con un código
+     * al registrarse, así que el inicio de sesión no vuelve a pedir uno.
+     */
+    private LoginResponse sesion;
 }

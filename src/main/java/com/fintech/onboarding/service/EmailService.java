@@ -177,6 +177,10 @@ public class EmailService {
         if (c.contains("unrecognised ip") || c.contains("unrecognized ip") || c.contains("ip address")) {
             return "Brevo bloquea la IP del servidor: en Brevo -> Security -> Authorised IPs desactiva el bloqueo de IPs desconocidas (Render cambia de IP).";
         }
+        if (c.contains("permission_denied") || c.contains("not authorized for resource")) {
+            return "La API key tiene permisos restringidos y no puede enviar correos: en Brevo -> SMTP & API -> API Keys genera una clave "
+                    + "nueva con acceso completo (o con el permiso 'Transactional emails'), ponla en BREVO_API_KEY y vuelve a desplegar.";
+        }
         if (status == 401 || c.contains("key not found") || c.contains("unauthorized")) {
             return "La API key no es válida: genera una nueva en Brevo -> SMTP & API -> API Keys (empieza con xkeysib-) y ponla en BREVO_API_KEY.";
         }

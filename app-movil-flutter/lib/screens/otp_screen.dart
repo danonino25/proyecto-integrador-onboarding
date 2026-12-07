@@ -9,6 +9,28 @@ import '../services/auth_service.dart';
 import '../services/sesion_controller.dart';
 import '../widgets/vidrio.dart';
 
+/// Continúa el inicio de sesión: si el servidor ya abrió la sesión (sin código) entra directo a la app;
+/// si pide código, muestra la pantalla de verificación.
+void continuarInicioSesion(BuildContext context, DesafioOtp desafio, {bool reemplazar = false}) {
+  final sesion = desafio.sesion;
+  if (!desafio.requiere2fa && sesion != null) {
+    SesionController.instancia.iniciar(sesion);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    if (sesion.sesionesCerradas > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Se cerró la sesión que tenías abierta en otro dispositivo.')),
+      );
+    }
+    return;
+  }
+  final ruta = MaterialPageRoute(builder: (_) => OtpScreen(desafio: desafio));
+  if (reemplazar) {
+    Navigator.of(context).pushReplacement(ruta);
+  } else {
+    Navigator.of(context).push(ruta);
+  }
+}
+
 /// Segundo factor: el código de 6 dígitos se valida en el servidor.
 class OtpScreen extends StatefulWidget {
   final DesafioOtp desafio;

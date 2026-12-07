@@ -34,8 +34,10 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Compra de productos (motor INTERNO o Gestopago sendTx.do, según pagos.proveedor) e historial de compras exitosas.
+ * Compra de productos: cada intento se envía a la API real de Gestopago (sendTx.do cifrado); no hay simulación.
  * Solo una respuesta CODIGO 01 (o confirmTx "aplicada") convierte la compra en EXITOSA y descuenta el saldo.
+ * Cualquier resultado (exitoso, rechazado, sin respuesta o error de comunicación) se notifica al cliente
+ * con un ticket por correo que incluye la respuesta de Gestopago.
  */
 @Service
 public class PagoService {
@@ -49,18 +51,18 @@ public class PagoService {
     private final UsuarioRepository usuarioRepository;
     private final CatalogoService catalogoService;
     private final GestopagoClient gestopago;
-    private final ProcesadorPagosInterno procesadorInterno;
+    private final NotificacionService notificaciones;
 
     public PagoService(CuentaRepository cuentaRepository, ProductoRepository productoRepository,
                        TransaccionRepository transaccionRepository, UsuarioRepository usuarioRepository,
-                       CatalogoService catalogoService, GestopagoClient gestopago, ProcesadorPagosInterno procesadorInterno) {
+                       CatalogoService catalogoService, GestopagoClient gestopago, NotificacionService notificaciones) {
         this.cuentaRepository = cuentaRepository;
         this.productoRepository = productoRepository;
         this.transaccionRepository = transaccionRepository;
         this.usuarioRepository = usuarioRepository;
         this.catalogoService = catalogoService;
         this.gestopago = gestopago;
-        this.procesadorInterno = procesadorInterno;
+        this.notificaciones = notificaciones;
     }
 
     @Transactional
@@ -122,20 +124,23 @@ public class PagoService {
         tx.setUnidad(request.getUnidad());
         tx.setFechaHora(ahora);
         tx.setPlataforma(usuarioActual.plataforma());
-        tx.setProcesador(Producto.FUENTE_GESTOPAGO.equals(fuente) ? "GESTOPAGO" : "INTERNO");
+        tx.setProcesador("GESTOPAGO");
         tx.setEstado(EstadoTransaccion.PENDIENTE);
         transaccionRepository.save(tx);
 
-        // 6. Enviar a Gestopago y procesar la respuesta
+        // 6. Enviar a la API real de Gestopago y procesar su respuesta
         try {
-            GestopagoXml.RespuestaTx r = "INTERNO".equals(tx.getProcesador()) ? procesadorInterno.sendTx(payload(tx)) : gestopago.sendTx(payload(tx));
+            GestopagoXml.RespuestaTx r = gestopago.sendTx(payload(tx));
             aplicarRespuestaSendTx(tx, r);
         } catch (GestopagoSinRespuestaException e) {
             tx.setEstado(EstadoTransaccion.PENDIENTE);
-            tx.setMensajeRespuesta("El procesador no respondió a tiempo. Confirmaremos el resultado en unos minutos.");
+            tx.setMensajeRespuesta("Gestopago no respondió a tiempo (" + e.getMessage() + "). Confirmaremos el resultado con confirmTx en unos minutos.");
         } catch (GestopagoNoDisponibleException e) {
             tx.setEstado(EstadoTransaccion.ERROR_COMUNICACION);
-            tx.setMensajeRespuesta("No fue posible comunicarse con el procesador de pagos. No se realizó ningún cargo.");
+            tx.setMensajeRespuesta("No fue posible completar la operación con Gestopago: " + e.getMessage() + ". No se realizó ningún cargo.");
+        } catch (IllegalStateException e) { // respuesta que no se pudo interpretar
+            tx.setEstado(EstadoTransaccion.ERROR_COMUNICACION);
+            tx.setMensajeRespuesta("Gestopago respondió con un formato no válido: " + e.getMessage() + ". No se realizó ningún cargo.");
         }
 
         // 7. Solo una transacción EXITOSA descuenta el saldo
@@ -143,6 +148,9 @@ public class PagoService {
             cuenta.setSaldo(cuenta.getSaldo().subtract(total));
         }
         log.info("[COMPRA] upc={} producto={} estado={} codigo={}", tx.getUpc(), producto.getIdProducto(), tx.getEstado(), tx.getCodigoRespuesta());
+
+        // 8. Ticket virtual por correo con el resultado del intento y la respuesta de Gestopago
+        notificaciones.enviarTicketCompra(NotificacionService.TicketCompra.de(tx, cuenta, false));
         return mapearPago(tx, cuenta);
     }
 
