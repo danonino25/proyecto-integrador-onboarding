@@ -2,15 +2,13 @@
 
 Una Web y una App móvil que comparten usuarios y consumen **un mismo backend REST**, desplegado en **Render** con base de datos **PostgreSQL en Supabase**.
 
-> **Procesador de pagos intercambiable** (`PAGOS_PROVEEDOR`):
-> - `INTERNO` (por defecto, modo de evaluación acordado con el profesor): catálogo y compras sobre nuestra base de datos en la nube, con el mismo contrato de códigos que Gestopago (01 = exitosa, 82 = pendiente…).
-> - `GESTOPAGO`: integración real con la API de Gestopago, descrita en la sección 2.
+> **Pagos reales con Gestopago:** cada compra se envía a la API real de Gestopago (sin simulación) y el cliente recibe por correo un ticket con la respuesta de cada intento (sección 2.3).
 >
 
 
 | Carpeta | Tecnología | Qué hace |
 |---|---|---|
-| `/` (raíz) | Java 21 · Spring Boot 4 · H2 (local) / PostgreSQL (nube) | API REST: sesión única + 2FA, catálogo, compras e historial. Único punto que habla con el procesador de pagos |
+| `/` (raíz) | Java 21 · Spring Boot 4 · H2 (local) / PostgreSQL (nube) | API REST: sesión única, correo verificado al registrarse, catálogo, compras e historial. Único punto que habla con el procesador de pagos |
 | `frontend-web/` | React 19 · Vite | SPA para navegador (plataforma `WEB`) |
 | `app-movil-flutter/` | Flutter · Dart · Material 3 | App móvil (plataforma `MOVIL`) |
 
@@ -68,13 +66,24 @@ Las credenciales del sandbox se guardan en `gestopago.properties`, junto a `pom.
 
 **Bitácora obligatoria:** cada solicitud y respuesta con Gestopago se guarda en la tabla `bitacora_gestopago`: operación, UPC, payload en claro **sin credenciales**, HTTP, XML y duración.
 
-### 2.3 Procesador INTERNO (modo de evaluación)
-Con `PAGOS_PROVEEDOR=INTERNO` (valor por defecto) el catálogo sale de la tabla `productos` y `ProcesadorPagosInterno` procesa la compra con el **mismo contrato** que Gestopago. Las reglas (dueño de la cuenta, PIN, monto, saldo), la confirmación de pendientes a los 62 s y el historial son idénticos.
+### 2.3 Pagos reales y ticket por correo
+**No hay simulación:** cada compra se envía a la API real de Gestopago (`sendTx.do` cifrado). Se eliminó el procesador interno (`PAGOS_PROVEEDOR` ya no existe). El estado que ve el usuario es la respuesta real de Gestopago y en pantalla se muestran su código y su mensaje.
 
-Para demostrar los 4 estados, el resultado depende del final del teléfono o la referencia:
+Después de **cada intento**, sea exitoso, rechazado, pendiente o con error de comunicación, el cliente recibe por correo un **ticket virtual** con:
+- producto, referencia, importe, comisión, total cargado y saldo;
+- folio (UPC), hora local enviada, fecha y canal;
+- la **respuesta de Gestopago**: código y mensaje, o la descripción del error si no respondió.
 
-| Termina en | Resultado |
-|---|---|
+Si una operación quedó pendiente, al resolverse con `confirmTx` se envía un segundo ticket con el resultado final.
+
+**Catálogo:** se muestra el de `getProductList.do` cuando Gestopago entrega productos; si no, el catálogo base de `import.sql`. En ambos casos la compra va a Gestopago.
+
+**Estado del sandbox (07/12/2026, probado):**
+- La autenticación funciona.
+- `getProductList` responde `CODIGO 05` con `isValid=false`, porque Gestopago solo acepta las IP de su lista blanca (`validIPS`).
+- Una recarga Telcel $50 respondió `CODIGO 44 "Servicio no asignado"`, se marcó como **RECHAZADA**, no se cobró y se generó el ticket.
+
+---|---|
 | `0000` | Rechazada |
 | `9999` | Pendiente → se confirma sola a los 62 s |
 | `5555` | Error de comunicación |
@@ -116,8 +125,9 @@ Estado de la API de Gestopago al 24/11/2026: autenticación y `validateMe` corre
 
 ### Seguridad
 - **JWT HS256** propio (2 h) + tabla `sesiones`. Cada petición valida la firma **y** que la sesión siga activa: si inicias sesión en otro dispositivo, el token anterior deja de servir de inmediato.
-- **Sesión única:** el login detecta la sesión activa (409). El cierre de la anterior ocurre **solo después de validar el 2FA**.
-- **2FA validado en servidor:** OTP de 6 dígitos guardado con BCrypt, vence en 5 min y admite 3 intentos. Se envía al correo del usuario. Solo si no hay servicio de correo configurado (desarrollo local) se imprime en la consola del backend. `app.otp.mostrar-en-respuesta` (`OTP_MOSTRAR_EN_RESPUESTA`) ahora es `false` por defecto: el código ya no aparece en pantalla.
+- **Sesión única:** el login detecta la sesión activa (409); si el usuario confirma, se cierra la anterior y se abre la nueva.
+- **Sin código en cada inicio de sesión:** el correo se comprueba con un código al registrarse, así que el login abre la sesión directamente (`requiere2fa=false` y `sesion` con el JWT). Para volver a pedir código en cada login: `AUTH_DOBLE_FACTOR=true`.
+- **2FA opcional (`AUTH_DOBLE_FACTOR=true`):** OTP de 6 dígitos guardado con BCrypt, vence en 5 min y admite 3 intentos. Se envía al correo del usuario. Solo si no hay servicio de correo configurado (desarrollo local) se imprime en la consola del backend. `app.otp.mostrar-en-respuesta` (`OTP_MOSTRAR_EN_RESPUESTA`) ahora es `false` por defecto: el código ya no aparece en pantalla.
 - Contraseñas con BCrypt, PIN de cuenta para cada compra, CORS limitado a `localhost`, XML de Gestopago leído con protección XXE.
 - **HTTPS:** toda la comunicación con Gestopago es HTTPS. Para servir nuestro backend en HTTPS ver la sección 6.
 

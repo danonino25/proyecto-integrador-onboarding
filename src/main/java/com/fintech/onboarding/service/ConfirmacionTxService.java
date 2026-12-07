@@ -29,11 +29,14 @@ public class ConfirmacionTxService {
     private final TransaccionRepository transaccionRepository;
     private final GestopagoClient gestopago;
     private final TransactionTemplate tx;
+    private final NotificacionService notificaciones;
 
-    public ConfirmacionTxService(TransaccionRepository transaccionRepository, GestopagoClient gestopago, TransactionTemplate tx) {
+    public ConfirmacionTxService(TransaccionRepository transaccionRepository, GestopagoClient gestopago, TransactionTemplate tx,
+                                 NotificacionService notificaciones) {
         this.transaccionRepository = transaccionRepository;
         this.gestopago = gestopago;
         this.tx = tx;
+        this.notificaciones = notificaciones;
     }
 
     @Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
@@ -50,10 +53,6 @@ public class ConfirmacionTxService {
         if (t == null || t.getEstado() != EstadoTransaccion.PENDIENTE) return;
         t.setIntentosConfirmacion(t.getIntentosConfirmacion() + 1);
 
-        if ("INTERNO".equals(t.getProcesador())) { // motor interno: la verificación aplica la operación
-            aplicar(t, "06", "La transacción fue aplicada exitosamente", String.valueOf(400_000_000 + t.getId()), String.format("%08d", 10_000_000 + t.getId()));
-            return;
-        }
         try {
             GestopagoXml.RespuestaTx r = gestopago.confirmTx(PagoService.payload(t));
             if ("06".equals(r.codigo()) || "01".equals(r.codigo())) {
@@ -66,6 +65,10 @@ public class ConfirmacionTxService {
                 t.setMensajeRespuesta("confirmTx: CODIGO " + r.codigo() + " " + r.texto());
             }
             log.info("[CONFIRMTX] upc={} codigo={} estado={}", t.getUpc(), r.codigo(), t.getEstado());
+            if (t.getEstado() != EstadoTransaccion.PENDIENTE) {
+                // Resultado definitivo: se envía al cliente un ticket actualizado.
+                notificaciones.enviarTicketCompra(NotificacionService.TicketCompra.de(t, t.getCuenta(), true));
+            }
         } catch (GestopagoNoDisponibleException | GestopagoSinRespuestaException | IllegalStateException e) {
             log.warn("[CONFIRMTX] upc={} sin respuesta ({}); se reintentará", t.getUpc(), e.getMessage());
         }

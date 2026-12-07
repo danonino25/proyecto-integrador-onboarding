@@ -46,7 +46,7 @@ export default function Login({ aviso, onDesafio }) {
 
   // Registro exitoso: se inicia sesión con las credenciales nuevas y se pide el segundo factor.
   const alRegistrarse = async (resultado, correo, clave) => {
-    setExito(`¡Cuenta ${resultado.cuenta.numeroCuenta} creada! Ahora verifica tu identidad con el código.`)
+    setExito(`¡Cuenta ${resultado.cuenta.numeroCuenta} creada! Entrando…`)
     await entrar(correo, clave)
   }
 
@@ -112,7 +112,7 @@ export default function Login({ aviso, onDesafio }) {
         )}
 
         <p className="sutil" style={{ marginTop: '1.2rem', display: 'flex', gap: '.5rem', alignItems: 'center', justifyContent: 'center' }}>
-          <Icono nombre="escudo" tam={18} /> Verificación en dos pasos · una sesión a la vez
+          <Icono nombre="escudo" tam={18} /> Correo verificado al registrarte · una sesión a la vez
         </p>
       </div>
 

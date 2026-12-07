@@ -69,6 +69,10 @@ public class AuthService {
     @Value("${app.otp.mostrar-en-respuesta}")
     private boolean mostrarOtpEnRespuesta;
 
+    /** false (por defecto): el correo ya se verificó con un código en el registro; el login no pide otro. */
+    @Value("${app.auth.doble-factor:false}")
+    private boolean dobleFactor;
+
     public AuthService(UsuarioRepository usuarioRepository, CuentaRepository cuentaRepository,
                        SesionRepository sesionRepository, DesafioOtpRepository desafioOtpRepository,
                        PasswordEncoder passwordEncoder, JwtService jwtService, NotificacionService notificaciones) {
@@ -129,6 +133,18 @@ public class AuthService {
         List<Sesion> activas = sesionesVigentes(usuario.getId());
         if (!activas.isEmpty() && !forzarCierre) {
             throw sesionActiva(activas.get(0));
+        }
+
+        if (!dobleFactor) {
+            // Sin segundo factor: la identidad del correo se comprobó al registrarse. Se abre la sesión de inmediato
+            // (cerrando la del otro dispositivo si el usuario lo confirmó).
+            LoginResponse sesion = abrirSesion(usuario, plataforma, activas);
+            return DesafioOtpResponse.builder()
+                    .requiere2fa(false)
+                    .destino(enmascararEmail(usuario.getCorreo()))
+                    .cerraraSesionPrevia(!activas.isEmpty())
+                    .sesion(sesion)
+                    .build();
         }
 
         // Un solo desafío pendiente por usuario: se invalidan los anteriores.
@@ -205,6 +221,11 @@ public class AuthService {
         if (!activas.isEmpty() && !Boolean.TRUE.equals(desafio.getForzarCierre())) {
             throw sesionActiva(activas.get(0));
         }
+        return abrirSesion(usuario, plataforma, activas);
+    }
+
+    /** Cierra las sesiones previas indicadas, crea la nueva sesión y emite su JWT. */
+    private LoginResponse abrirSesion(Usuario usuario, Plataforma plataforma, List<Sesion> activas) {
         LocalDateTime ahora = LocalDateTime.now();
         String motivo = "Se inició sesión desde " + describir(plataforma) + " el " + ahora.format(FORMATO_FECHA) + ".";
         activas.forEach(s -> cerrar(s, motivo));

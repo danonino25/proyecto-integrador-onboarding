@@ -44,14 +44,13 @@ public class CatalogoGestopagoSync {
 
     public CatalogoGestopagoSync(GestopagoClient cliente, ProductoRepository productoRepository, TransactionTemplate tx,
                                  @Value("${gestopago.cache-dir:./.gestopago-cache}") String cacheDir,
-                                 @Value("${gestopago.catalogo.sincronizar-al-iniciar:true}") boolean sincronizarAlIniciar,
-                                 @Value("${pagos.proveedor:INTERNO}") String proveedor) {
+                                 @Value("${gestopago.catalogo.sincronizar-al-iniciar:true}") boolean sincronizarAlIniciar) {
         this.cliente = cliente;
         this.productoRepository = productoRepository;
         this.tx = tx;
         this.archivoCatalogo = Path.of(cacheDir).resolve("productos.xml");
-        // Solo se consulta Gestopago cuando es el procesador activo (evita gastar el límite diario de su API).
-        this.sincronizarAlIniciar = sincronizarAlIniciar && "GESTOPAGO".equalsIgnoreCase(proveedor.trim());
+        // Gestopago es siempre el procesador de pagos: se intenta sincronizar su catálogo (respetando el límite diario).
+        this.sincronizarAlIniciar = sincronizarAlIniciar;
     }
 
     public LocalDateTime getUltimaSincronizacion() { return ultimaSincronizacion; }

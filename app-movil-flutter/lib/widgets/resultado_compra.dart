@@ -70,6 +70,9 @@ class ResultadoCompraView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(r.mensaje, textAlign: TextAlign.center),
+            const SizedBox(height: 6),
+            const Text('Te enviamos a tu correo el ticket de este intento con la respuesta de Gestopago.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
             if (r.codigoCanje != null) ...[
               const SizedBox(height: 16),
               Card(
